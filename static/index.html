@@ -8,33 +8,34 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FitTrack">
-<meta name="theme-color" content="#eceff4">
+<meta name="theme-color" content="#050505">
 <style>
-:root{--canvas:#eceff4;--sheet:#fff;--soft:#f3f5f9;--ink:#12151c;--muted:#6a7180;--line:#e4e8ef;--accent:#3350ff;--accent-ink:#fff;--accent-soft:#e8ecff;--good:#0f8f5a;--good-soft:#e2f5ec;--bad:#d63a3a;--bad-soft:#fdeaea}
-html.dark{color-scheme:dark;--canvas:#000;--sheet:#101217;--soft:#1a1d25;--ink:#f1f3f8;--muted:#8d94a3;--line:#262a33;--accent:#7f93ff;--accent-ink:#0a0d1a;--accent-soft:#1b2142;--good:#4fd197;--good-soft:#0e2a1e;--bad:#ff7b7b;--bad-soft:#2e1416}
+:root{--canvas:#f2f2ee;--sheet:#fff;--soft:#ebebe6;--ink:#0b0b0c;--muted:#6b6b70;--line:#dcdcd6;--accent:#4d7c00;--accent-ink:#fff;--accent-soft:#e6f2cf;--good:#2f8a3a;--good-soft:#e1f3e3;--bad:#e0451f;--bad-soft:#fde6df}
+html.dark{color-scheme:dark;--canvas:#050505;--sheet:#0f0f10;--soft:#1a1a1c;--ink:#f4f4f0;--muted:#8a8a90;--line:#26262a;--accent:#c6ff3d;--accent-ink:#0a0a0a;--accent-soft:#232b10;--good:#c6ff3d;--good-soft:#1c240b;--bad:#ff5a36;--bad-soft:#2d130c}
 *{box-sizing:border-box}
 body{font:15px/1.5 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--canvas);max-width:680px;margin:0 auto;padding:14px 14px 96px;-webkit-text-size-adjust:100%}
-h1{display:flex;align-items:center;justify-content:space-between;font-size:20px;font-weight:700;letter-spacing:-.02em;margin:2px 2px 10px}
-h2{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin:4px 0 14px}
-h3{font-size:17px;font-weight:650;letter-spacing:-.01em;margin:26px 0 8px}
+h1{display:flex;align-items:center;justify-content:space-between;font-size:22px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.01em;margin:2px 2px 10px}
+h2{font-size:30px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.02em;line-height:1.15;margin:4px 0 14px}
+h3{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:26px 0 8px}
 p,form{margin:10px 0}
 a{color:var(--accent)}
 small{color:var(--muted);font-size:13px}
 datalist{display:none}
-#app{background:var(--sheet);border-radius:24px;padding:18px 16px 20px;min-height:55vh}
+#app{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:18px 16px 20px;min-height:55vh}
 #sync{margin:0 2px 10px;font-size:12.5px;color:var(--muted);cursor:pointer}
 #msg{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:12px;padding:9px 14px}
 #msg:empty{display:none}
 #nav{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;display:flex;justify-content:center;gap:0;background:color-mix(in srgb,var(--sheet) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 #nav a,#nav b{flex:1;max-width:110px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:12px;font-size:10.5px;font-weight:600;text-decoration:none;color:var(--muted)}
-#nav b{color:var(--accent)}
+#nav b{color:var(--accent);text-shadow:0 0 12px color-mix(in srgb,var(--accent) 50%,transparent)}
+#nav a,#nav b{text-transform:uppercase;letter-spacing:.06em;font-size:9.5px}
 #nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #nav b svg{stroke-width:2.2}
 input,select,textarea,button{font:inherit;color:var(--ink);max-width:100%}
-input,select,textarea{background:var(--soft);border:1.5px solid transparent;border-radius:12px;padding:9px 12px}
+input,select,textarea{background:var(--soft);border:1.5px solid transparent;border-radius:8px;padding:9px 12px}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);background:var(--sheet)}
 input[type=file]{border:0;padding:4px 0;background:none;width:15em}
-button{background:var(--soft);border:0;border-radius:12px;padding:8px 14px;font-weight:600;cursor:pointer;transition:filter .12s}
+button{background:var(--soft);border:0;border-radius:8px;padding:8px 14px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:13px;cursor:pointer;transition:filter .12s}
 button:hover{filter:brightness(.95)}
 button:active{filter:brightness(.9)}
 button:focus-visible,summary:focus-visible,#nav a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -59,7 +60,7 @@ table.sets input{padding:7px 8px;text-align:center;font-weight:600}
 img{border-radius:14px;display:block;background:var(--soft) !important}
 hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 .up{color:var(--bad);font-weight:650}.down{color:var(--good);font-weight:650}
-.card{background:var(--soft);border-radius:18px;padding:14px;margin:12px 0}
+.card{background:var(--soft);border-radius:12px;border-left:3px solid var(--accent);padding:14px;margin:12px 0}
 .banner{background:var(--accent-soft);color:var(--ink);border-radius:16px;padding:12px 14px;margin:6px 0 14px;font-size:14px}
 details.menu{display:inline-block;vertical-align:middle}
 details.menu summary{display:inline-block;cursor:pointer;list-style:none;border-radius:12px;padding:8px 12px;background:var(--soft);font-weight:600}
@@ -68,14 +69,14 @@ details.menu[open] summary{background:var(--accent-soft);color:var(--accent)}
 details>summary{cursor:pointer;font-weight:600}
 #theme{font-size:13px;padding:6px 12px;border-radius:999px}
 .hero{padding:2px 0 16px;margin-bottom:6px;border-bottom:1px solid var(--line)}
-.hero-k{font-size:13.5px;color:var(--muted);font-weight:500}
-.hero-v{font-size:64px;line-height:1.02;font-weight:750;letter-spacing:-.045em;font-variant-numeric:tabular-nums;margin:2px 0 6px}
+.hero-k{font-size:12px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.12em}
+.hero-v{font-size:72px;line-height:1;font-weight:900;font-style:italic;letter-spacing:-.04em;color:var(--accent);font-variant-numeric:tabular-nums;margin:2px 0 6px}
 .hero-v span{font-size:22px;font-weight:600;letter-spacing:0;color:var(--muted);margin-left:6px}
 .hero-s{font-size:14px;color:var(--muted)}
-.prog{background:var(--soft);border-radius:20px;padding:16px;margin:12px 0}
-.prog-n{font-size:19px;font-weight:700;letter-spacing:-.02em}
+.prog{background:var(--soft);border-radius:12px;padding:16px;margin:12px 0}
+.prog-n{font-size:20px;font-weight:900;font-style:italic;text-transform:uppercase}
 .prog-e{font-size:13.5px;color:var(--muted);margin:3px 0 12px}
-.prog button.go{padding:11px 22px;border-radius:14px;font-size:15px;background:var(--accent);color:var(--accent-ink)}
+.prog button.go{padding:12px 24px;border-radius:8px;font-size:15px;box-shadow:0 0 20px color-mix(in srgb,var(--accent) 35%,transparent);background:var(--accent);color:var(--accent-ink)}
 label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin:0 0 10px}
 label input,label select{display:block;width:100%;margin-top:4px;font-size:16px;font-weight:500;color:var(--ink)}
 .fields{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:10px}
@@ -100,7 +101,7 @@ details .mrow{grid-template-columns:1fr 1.2fr}
 details .mrow select{grid-column:auto}
 .mrow select{width:100%}
 .mbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
-.mbar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.mbar i{display:block;height:100%;background:var(--accent);border-radius:4px;box-shadow:0 0 8px var(--accent)}
 .mrow b{text-align:right}
 @media(max-width:600px){table{display:block;overflow-x:auto}table.cols{display:table}#app{border-radius:22px;padding:16px 13px 18px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -108,7 +109,7 @@ details .mrow select{grid-column:auto}
 </style>
 </head>
 <body>
-<script>try{if(localStorage.getItem("ft-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}</script>
+<script>try{if(localStorage.getItem("ft-theme")!=="light")document.documentElement.classList.add("dark")}catch(e){}</script>
 <h1>FitTrack <button type="button" id="theme"></button></h1>
 <p id="nav"></p>
 <p id="sync" onclick="location.hash='sync'"></p>
