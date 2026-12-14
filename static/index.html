@@ -109,6 +109,20 @@ details .mrow select{grid-column:auto}
 #rest b{font-size:26px;font-weight:900;font-style:italic;font-variant-numeric:tabular-nums;color:var(--accent);min-width:3.2em;text-align:center}
 #rest.over b{color:var(--bad)}
 #rest button{padding:6px 10px}
+.bigform{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:16px;margin:4px 0 16px}
+.bf-k{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin-bottom:10px}
+.bf-main{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:12px}
+.bf-main label{margin:0}
+.bf-main input{font-size:44px !important;font-weight:900;font-style:italic;text-align:center;padding:14px 10px;background:var(--sheet);font-variant-numeric:tabular-nums}
+.bf-kg input{font-size:60px !important;color:var(--accent) !important}
+.bigform .fields{margin-bottom:12px}
+.bigform input{background:var(--sheet);width:100%}
+.bigform>button{padding:18px !important;font-size:18px !important;font-weight:900 !important;margin-top:0}
+details.fold{border-top:1px solid var(--line);padding:4px 0}
+details.fold>summary{padding:14px 2px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;list-style:none;display:flex;justify-content:space-between}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:"▾";color:var(--accent);transition:transform .15s}
+details.fold[open]>summary::after{transform:rotate(180deg)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 </style>
@@ -655,12 +669,35 @@ function weightsFromSheets(sheets) {
 let wMonth = null;
 const arrowK = d => d === null ? '' : h('span', { class: d < 0 ? 'down' : d > 0 ? 'up' : '' }, (d < 0 ? '▼ ' : d > 0 ? '▲ ' : '= ') + sign(d, 2) + ' kg');
 function viewWeight() {
-  const w = h('div', {}, h('h2', {}, 'Poids'));
-  const lab = (t, el) => h('label', {}, t, el), d = h('input', { type: 'date', value: today(), required: true }), kg = h('input', { type: 'text', inputmode: 'decimal', required: true }), st = h('input', { type: 'number', min: 0 }), why = h('input', { placeholder: 'ex : McDo la veille' });
-  w.append(h('form', { onsubmit: e => { e.preventDefault(); act(() => api('POST', '/api/weights', { date: d.value, kg: kg.value, steps: st.value, why: why.value.trim() === '' ? undefined : why.value }), 'Enregistré'); } },
-    h('div', { class: 'fields' }, lab('Date', d), lab('Poids (kg)', kg), lab('Pas', st)), lab('Pourquoi ? Qu’est-ce qui s’est passé la veille', why), h('button', {}, 'Ajouter la pesée')));
+  const w = h('div', {});
+  const lab = (t, el, cls) => h('label', { class: cls || '' }, t, el), d = h('input', { type: 'date', value: today(), required: true }), kg = h('input', { type: 'text', inputmode: 'decimal', required: true, placeholder: '00,0' }), st = h('input', { type: 'number', inputmode: 'numeric', min: 0, placeholder: '0' }), why = h('input', { placeholder: 'ex : McDo la veille' });
+  const form = h('form', { class: 'bigform', onsubmit: e => { e.preventDefault(); act(() => api('POST', '/api/weights', { date: d.value, kg: kg.value, steps: st.value, why: why.value.trim() === '' ? undefined : why.value }), 'Enregistré'); } },
+    h('div', { class: 'bf-k' }, 'Nouvelle pesée'),
+    h('div', { class: 'bf-main' }, lab('Poids (kg)', kg, 'bf-kg'), lab('Pas', st, 'bf-st')),
+    h('div', { class: 'fields two' }, lab('Date', d), lab('Pourquoi ? (la veille)', why)),
+    h('button', {}, 'Ajouter la pesée'));
+  const rows = S.weights.map(r => ({ ...r, avg: avgWindow(S.weights, 'kg', r.date, 7), prev: avgWindow(S.weights, 'kg', addDays(r.date, -7), 7) }));
+  const wk = new Map();
+  for (const r of S.weights) { const dow = (new Date(r.date + 'T00:00:00').getDay() + 6) % 7, m = addDays(r.date, -dow); if (!wk.has(m)) wk.set(m, []); wk.get(m).push(r); }
+  const weeks = [...wk].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([m, a], i, all) => ({ m, n: a.length, avg: mean(a.map(r => r.kg)), st: mean(a.filter(r => r.steps !== null && r.steps !== undefined).map(r => r.steps)), d: i && addDays(all[i - 1][0], 7) === m ? mean(a.map(r => r.kg)) - mean(all[i - 1][1].map(r => r.kg)) : null }));
+  const short = d => fmtDate(d).slice(0, 5), arrow = d => d === null ? '' : h('span', { class: d < 0 ? 'down' : d > 0 ? 'up' : '' }, (d < 0 ? '▼ ' : d > 0 ? '▲ ' : '= ') + sign(d, 2) + ' kg');
+  const fold = (title, ...kids) => h('details', { class: 'fold' }, h('summary', {}, title), ...kids);
+  if (weeks.length) {
+    const c = weeks[weeks.length - 1], first = S.weights[0], lastW = S.weights[S.weights.length - 1];
+    w.append(h('div', { class: 'hero' }, h('div', { class: 'hero-k' }, `Dernière pesée · ${fmtDate(lastW.date)}`), h('div', { class: 'hero-v' }, fmt(lastW.kg, 1), h('span', {}, 'kg')),
+      c.d === null ? '' : h('div', { class: 'hero-s' }, arrow(c.d), ` cette semaine, moyenne ${fmt(c.avg, 2)} kg`),
+      h('div', { class: 'hero-s' }, `Depuis le début (${fmtDate(first.date)}) : `, arrow(lastW.kg - first.kg))));
+  }
+  w.append(form);
+  if (weeks.length) w.append(fold('Semaine par semaine',
+    h('table', { class: 'cols', border: 1, cellpadding: 3 }, h('thead', {}, h('tr', {}, ['Semaine', 'Poids moyen', 'Évolution vs semaine d’avant', 'Pas par jour (moyenne)', 'Jours pesés'].map(x => h('th', {}, x)))),
+      h('tbody', {}, weeks.slice().reverse().map(x => h('tr', {}, h('td', {}, `${short(x.m)} → ${short(addDays(x.m, 6))}`), h('td', {}, h('b', {}, fmt(x.avg, 2) + ' kg')), h('td', {}, arrow(x.d)), h('td', {}, x.st === null ? '' : fmt(x.st, 0)), h('td', {}, `${x.n} / 7`)))))));
+  w.append(fold('Jour par jour', h('table', { border: 1, cellpadding: 3 }, h('thead', {}, h('tr', {}, ['Date', 'Poids', 'Moy. 7 j', 'Δ vs 7 j avant', 'Pas', 'Pourquoi', ''].map(x => h('th', {}, x)))),
+    h('tbody', {}, rows.slice().reverse().map(r => h('tr', {}, h('td', {}, fmtDate(r.date)), h('td', {}, fmt(r.kg, 2)), h('td', {}, fmt(r.avg, 2)),
+      h('td', {}, r.prev === null ? '' : sign(r.avg - r.prev, 2)), h('td', {}, r.steps === null ? '' : fmt(r.steps, 0)), h('td', {}, r.why || ''),
+      h('td', {}, del('Supprimer cette pesée ?', () => act(() => api('DELETE', '/api/weights/' + r.date))))))))));
   const f = h('input', { type: 'file', accept: '.xlsx,.csv,text/csv' });
-  w.append(h('details', { style: 'margin:14px 0' }, h('summary', {}, 'Importer mon Google Sheet'), h('p', {}, h('small', {}, 'Dans Google Sheets : Fichier → Télécharger → .xlsx'), h('br'), f, ' ', btn('Importer', async () => {
+  w.append(fold('Importer mon Google Sheet', h('p', {}, h('small', {}, 'Dans Google Sheets : Fichier → Télécharger → .xlsx'), h('br'), f, ' ', btn('Importer', async () => {
     if (!f.files.length) return msg('Choisis un fichier');
     try {
       const file = f.files[0], sheets = /\.xlsx$/i.test(file.name) ? await readXlsx(await file.arrayBuffer()) : parseCSV(await file.text());
@@ -670,26 +707,6 @@ function viewWeight() {
       act(() => api('POST', '/api/weights/bulk', { rows: r.rows }), `${r.rows.length} pesées importées${r.skipped ? ` (${r.skipped} ignorées)` : ''}`);
     } catch (e) { msg('Import impossible : ' + e.message); }
   }))));
-  const rows = S.weights.map(r => ({ ...r, avg: avgWindow(S.weights, 'kg', r.date, 7), prev: avgWindow(S.weights, 'kg', addDays(r.date, -7), 7) }));
-  const wk = new Map();
-  for (const r of S.weights) { const dow = (new Date(r.date + 'T00:00:00').getDay() + 6) % 7, m = addDays(r.date, -dow); if (!wk.has(m)) wk.set(m, []); wk.get(m).push(r); }
-  const weeks = [...wk].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([m, a], i, all) => ({ m, n: a.length, avg: mean(a.map(r => r.kg)), st: mean(a.filter(r => r.steps !== null && r.steps !== undefined).map(r => r.steps)), d: i && addDays(all[i - 1][0], 7) === m ? mean(a.map(r => r.kg)) - mean(all[i - 1][1].map(r => r.kg)) : null }));
-  const short = d => fmtDate(d).slice(0, 5), arrow = (d, big) => d === null ? '' : h('span', { class: d < 0 ? 'down' : d > 0 ? 'up' : '' }, (d < 0 ? '▼ ' : d > 0 ? '▲ ' : '= ') + sign(d, 2) + ' kg');
-  if (weeks.length) {
-    const c = weeks[weeks.length - 1];
-    const first = S.weights[0], lastW = S.weights[S.weights.length - 1];
-    w.insertBefore(h('div', { class: 'hero' }, h('div', { class: 'hero-k' }, `Dernière pesée · ${fmtDate(lastW.date)}`), h('div', { class: 'hero-v' }, fmt(lastW.kg, 1), h('span', {}, 'kg')),
-      c.d === null ? '' : h('div', { class: 'hero-s' }, arrow(c.d), ` cette semaine, moyenne ${fmt(c.avg, 2)} kg`),
-      h('div', { class: 'hero-s' }, `Depuis le début (${fmtDate(first.date)}) : `, arrow(lastW.kg - first.kg))), w.children[1]);
-    w.append(      h('h3', {}, 'Semaine par semaine'),
-      h('table', { class: 'cols', border: 1, cellpadding: 3 }, h('thead', {}, h('tr', {}, ['Semaine', 'Poids moyen', 'Évolution vs semaine d’avant', 'Pas par jour (moyenne)', 'Jours pesés'].map(x => h('th', {}, x)))),
-        h('tbody', {}, weeks.slice().reverse().map(x => h('tr', {}, h('td', {}, `${short(x.m)} → ${short(addDays(x.m, 6))}`), h('td', {}, h('b', {}, fmt(x.avg, 2) + ' kg')), h('td', {}, arrow(x.d)), h('td', {}, x.st === null ? '' : fmt(x.st, 0)), h('td', {}, `${x.n} / 7`))))),
-      h('h3', {}, 'Jour par jour'));
-  }
-  w.append(h('table', { border: 1, cellpadding: 3 }, h('thead', {}, h('tr', {}, ['Date', 'Poids', 'Moy. 7 j', 'Δ vs 7 j avant', 'Pas', 'Pourquoi', ''].map(x => h('th', {}, x)))),
-    h('tbody', {}, rows.slice().reverse().map(r => h('tr', {}, h('td', {}, fmtDate(r.date)), h('td', {}, fmt(r.kg, 2)), h('td', {}, fmt(r.avg, 2)),
-      h('td', {}, r.prev === null ? '' : sign(r.avg - r.prev, 2)), h('td', {}, r.steps === null ? '' : fmt(r.steps, 0)), h('td', {}, r.why || ''),
-      h('td', {}, del('Supprimer cette pesée ?', () => act(() => api('DELETE', '/api/weights/' + r.date)))))))));
   return w;
 }
 
