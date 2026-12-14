@@ -1,6 +1,6 @@
 # FitTrack (hors ligne + synchro PC ↔ téléphone)
 
-Suivi musculation 100 % local, interface HTML brute : poids (import du Google Sheet), séances, surcharge progressive, mensurations, photos côte à côte.
+Suivi musculation 100 % local, interface HTML brute : poids (import du Google Sheet), séances, surcharge progressive, photos côte à côte.
 Python 3 (déjà sur Debian) + SQLite + openssl. Rien ne sort de ton réseau.
 
 ## Lancer sur le PC

@@ -321,8 +321,9 @@ async function api(method, path, body, headers) {
         const rmin = Math.round(vnum(body.rep_min, 'Reps min', 1, 100)), rmax = Math.round(vnum(body.rep_max, 'Reps max', 1, 100));
         if (rmax < rmin) throw new Error('Reps max doit être ≥ reps min');
         const nm = vtext(body.name, 'Exercice', 80), oe = D.exercises.get(nm), setup = body.setup !== undefined ? vtext(body.setup, 'Réglage', 2000, false) : (oe && !oe.deleted ? oe.data.setup : undefined);
+        const rest = body.rest !== undefined ? (body.rest === '' || body.rest === null ? undefined : Math.round(vnum(body.rest, 'Repos', 10, 900))) : (oe && !oe.deleted ? oe.data.rest : undefined);
         const photo_id = body.photo_id !== undefined ? (body.photo_id || undefined) : (oe && !oe.deleted ? oe.data.photo_id : undefined);
-        await putDoc('exercises', nm, { rep_min: rmin, rep_max: rmax, increment: vnum(body.increment, 'Incrément', 0.25, 100), ...(setup ? { setup } : {}), ...(photo_id ? { photo_id } : {}) });
+        await putDoc('exercises', nm, { rep_min: rmin, rep_max: rmax, increment: vnum(body.increment, 'Incrément', 0.25, 100), ...(setup ? { setup } : {}), ...(rest ? { rest } : {}), ...(photo_id ? { photo_id } : {}) });
         return { ok: true };
       }
       break;
@@ -534,13 +535,12 @@ const btn = (label, fn) => {
 };
 const del = (q, fn) => btn('supprimer', () => { if (confirm(q)) fn(); });
 
-const VIEWS = { weight: ['Poids', viewWeight], workouts: ['Séances', viewWorkouts], progress: ['Progression', viewProgress], photos: ['Photos', viewPhotos], measures: ['Mensurations', viewMeasures], sync: ['Synchro', viewSync] };
+const VIEWS = { weight: ['Poids', viewWeight], workouts: ['Séances', viewWorkouts], progress: ['Progression', viewProgress], photos: ['Photos', viewPhotos], sync: ['Synchro', viewSync] };
 const ICONS = Object.fromEntries(Object.entries({
   weight: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10a4 4 0 0 1 8 0"/><path d="M12 10l1.6-2"/>',
   workouts: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
   progress: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   photos: '<rect x="3" y="5.5" width="18" height="14" rx="3"/><circle cx="12" cy="12.5" r="3.6"/><path d="M8.5 5.5l1.2-2h4.6l1.2 2"/>',
-  measures: '<path d="M3.5 15.5l12-12 5 5-12 12z"/><path d="M8 11l2 2M11 8l2 2M5.5 13.5l1.5 1.5"/>',
   sync: '<path d="M20 11a8 8 0 0 0-14.4-4"/><path d="M4 13a8 8 0 0 0 14.4 4"/><path d="M5 3v4h4M19 21v-4h-4"/>' }).map(([k, v]) => [k, `<svg viewBox="0 0 24 24" aria-hidden="true">${v}</svg>`]));
 function render() {
   SYNC.stale = false; FORM_DIRTY = false;
@@ -699,7 +699,7 @@ const newDraft = () => ({ id: null, date: today(), name: '', notes: '', duration
 const groupSets = sets => { const m = new Map(); sets.forEach(s => { if (!m.has(s.exercise)) m.set(s.exercise, []); m.get(s.exercise).push(s); }); return [...m]; };
 /* ============================== chrono de repos ============================== */
 const REST = { end: 0, tick: null, el: null, beeped: false };
-const restDur = () => { const v = parseInt(localStorage.getItem('ft-rest'), 10); return v > 0 ? v : 90; };
+const restDur = name => exCfg(String(name || '').trim()).rest || 90;
 function restUI() {
   if (REST.el) return REST.el;
   const b = h('b'), mk = (t, f) => h('button', { type: 'button', onclick: f }, t);
@@ -709,7 +709,6 @@ function restUI() {
 }
 function restAdd(d) {
   REST.end += d * 1000;
-  try { localStorage.setItem('ft-rest', String(Math.max(15, restDur() + d))); } catch (e) {}
   restTick();
 }
 function restTick() {
@@ -719,8 +718,8 @@ function restTick() {
   if (left <= 0 && !REST.beeped) { REST.beeped = true; try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {} }
   if (left < -300) stopRest();
 }
-function startRest() {
-  REST.end = Date.now() + restDur() * 1000; REST.beeped = false;
+function startRest(name) {
+  REST.end = Date.now() + restDur(name) * 1000; REST.beeped = false;
   restUI().hidden = false; clearInterval(REST.tick); REST.tick = setInterval(restTick, 250); restTick();
 }
 function stopRest() { clearInterval(REST.tick); REST.tick = null; if (REST.el) REST.el.hidden = true; }
@@ -750,7 +749,11 @@ function routineEditor() {
       if (nm) {
         const setupTxt = h('textarea', { rows: 2, style: 'width:100%;margin:0 0 6px;resize:vertical;font:inherit', placeholder: 'Réglage / description (niveau poulie, siège, repères…)' });
         setupTxt.value = cfg.setup || '';
-        card.append(h('p', {}, setupTxt, ' ', btn('Enregistrer la description', () => act(() => api('POST', '/api/exercises', { name: nm, rep_min: cfg.rep_min, rep_max: cfg.rep_max, increment: cfg.increment, setup: setupTxt.value }), 'Enregistré'))));
+        const restMin = h('input', { type: 'number', min: 0, max: 15, step: 1, value: cfg.rest ? Math.floor(cfg.rest / 60) : '', placeholder: '1', style: 'width:4.2em;display:inline-block;text-align:center;padding:7px 4px' });
+        const restSec = h('input', { type: 'number', min: 0, max: 59, step: 5, value: cfg.rest ? cfg.rest % 60 : '', placeholder: '30', style: 'width:4.2em;display:inline-block;text-align:center;padding:7px 4px' });
+        const restVal = () => restMin.value === '' && restSec.value === '' ? '' : (parseInt(restMin.value, 10) || 0) * 60 + (parseInt(restSec.value, 10) || 0);
+        card.append(h('p', {}, setupTxt, h('span', { style: 'display:inline-block;margin:0 10px 0 0;font-size:12.5px;font-weight:600;color:var(--muted)' }, 'Repos entre séries ', restMin, ' min ', restSec, ' s'), ' ',
+          btn('Enregistrer', () => act(() => api('POST', '/api/exercises', { name: nm, rep_min: cfg.rep_min, rep_max: cfg.rep_max, increment: cfg.increment, setup: setupTxt.value, rest: restVal() }), 'Enregistré'))));
       }
       const body = h('tbody');
       x.sets.forEach((t, j) => body.append(h('tr', {}, h('td', {}, String(j + 1)),
@@ -852,7 +855,7 @@ function renderForm(host) {
       const paint = () => { tr.className = s.done ? 'done' : ''; ck.className = s.done ? 'green' : ''; upd(); chk(); };
       const wIn = h('input', { type: 'number', step: '0.25', min: 0, placeholder: q ? String(q.weight) : '', value: s.weight, style: 'width:4.8em', oninput: e => { s.weight = e.target.value; s.done = s.weight !== '' && s.reps !== ''; paint(); } }),
         rIn = h('input', { type: 'number', step: 1, min: 1, placeholder: q ? String(q.reps) : '', value: s.reps, style: 'width:3.8em', oninput: e => { s.reps = e.target.value; s.done = s.weight !== '' && s.reps !== ''; paint(); } });
-      ck.onclick = () => { if (!s.done) { if (s.weight === '' && q) s.weight = q.weight; if (s.reps === '' && q) s.reps = q.reps; wIn.value = s.weight; rIn.value = s.reps; s.done = s.weight !== '' && s.reps !== ''; if (s.done) startRest(); } else s.done = false; paint(); };
+      ck.onclick = () => { if (!s.done) { if (s.weight === '' && q) s.weight = q.weight; if (s.reps === '' && q) s.reps = q.reps; wIn.value = s.weight; rIn.value = s.reps; s.done = s.weight !== '' && s.reps !== ''; if (s.done) startRest(ex.name); } else s.done = false; paint(); };
       tr.append(h('td', {}, String(j + 1)), h('td', {}, h('small', {}, p0 ? `${p0.weight} × ${p0.reps}` : '–')), h('td', {}, wIn), h('td', {}, rIn), h('td', {}, ck),
         h('td', {}, btn('x', () => { ex.sets.splice(j, 1); renderForm(host); })));
       body.append(tr); paint();
@@ -1038,18 +1041,6 @@ function viewPhotos() {
     ov.append(bar, h('div', { style: 'flex:1;min-height:0;display:flex;gap:2px' }, side(oldP), side(newP)));
     document.addEventListener('keydown', key); document.body.append(ov);
   };
-  return w;
-}
-
-/* ---------- Mensurations ---------- */
-function viewMeasures() {
-  const w = h('div', {}, h('h2', {}, 'Mensurations'));
-  const names = [...new Set(['Tour de taille', 'Hanches', 'Poitrine', 'Épaules', 'Bras', 'Cuisse', ...S.measures.map(m => m.name)])];
-  const d = h('input', { type: 'date', value: today(), required: true }), n = h('input', { list: 'mlist', value: 'Tour de taille', required: true }), v = h('input', { type: 'text', inputmode: 'decimal', size: 6, required: true });
-  w.append(h('datalist', { id: 'mlist' }, names.map(x => h('option', { value: x }))),
-    h('form', { onsubmit: e => { e.preventDefault(); act(() => api('POST', '/api/measures', { date: d.value, name: n.value, cm: v.value }), 'Enregistré'); } }, 'Date ', d, ' Mesure ', n, ' cm ', v, ' ', h('button', {}, 'Ajouter')));
-  w.append(h('table', { border: 1, cellpadding: 3 }, h('thead', {}, h('tr', {}, ['Date', 'Mesure', 'cm', ''].map(x => h('th', {}, x)))),
-    h('tbody', {}, S.measures.slice().reverse().map(m => h('tr', {}, h('td', {}, fmtDate(m.date)), h('td', {}, m.name), h('td', {}, fmt(m.cm, 1)), h('td', {}, del('Supprimer ?', () => act(() => api('DELETE', '/api/measures/' + m.id)))))))));
   return w;
 }
 
