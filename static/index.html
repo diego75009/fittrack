@@ -104,6 +104,11 @@ details .mrow select{grid-column:auto}
 .mbar i{display:block;height:100%;background:var(--accent);border-radius:4px;box-shadow:0 0 8px var(--accent)}
 .mrow b{text-align:right}
 @media(max-width:600px){table{display:block;overflow-x:auto}table.cols{display:table}#app{border-radius:22px;padding:16px 13px 18px}}
+#rest{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(70px + env(safe-area-inset-bottom));z-index:21;display:flex;align-items:center;gap:8px;background:var(--sheet);border:1px solid var(--accent);border-radius:12px;padding:8px 10px;box-shadow:0 0 24px color-mix(in srgb,var(--accent) 30%,transparent)}
+#rest[hidden]{display:none}
+#rest b{font-size:26px;font-weight:900;font-style:italic;font-variant-numeric:tabular-nums;color:var(--accent);min-width:3.2em;text-align:center}
+#rest.over b{color:var(--bad)}
+#rest button{padding:6px 10px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 </style>
@@ -692,6 +697,33 @@ function viewWeight() {
 let draft = null;
 const newDraft = () => ({ id: null, date: today(), name: '', notes: '', duration: '', exercises: [] });
 const groupSets = sets => { const m = new Map(); sets.forEach(s => { if (!m.has(s.exercise)) m.set(s.exercise, []); m.get(s.exercise).push(s); }); return [...m]; };
+/* ============================== chrono de repos ============================== */
+const REST = { end: 0, tick: null, el: null, beeped: false };
+const restDur = () => { const v = parseInt(localStorage.getItem('ft-rest'), 10); return v > 0 ? v : 90; };
+function restUI() {
+  if (REST.el) return REST.el;
+  const b = h('b'), mk = (t, f) => h('button', { type: 'button', onclick: f }, t);
+  REST.el = h('div', { id: 'rest', hidden: true }, h('small', {}, 'Repos'), b,
+    mk('−15', () => restAdd(-15)), mk('+15', () => restAdd(15)), mk('✕', stopRest));
+  REST.el.b = b; document.body.append(REST.el); return REST.el;
+}
+function restAdd(d) {
+  REST.end += d * 1000;
+  try { localStorage.setItem('ft-rest', String(Math.max(15, restDur() + d))); } catch (e) {}
+  restTick();
+}
+function restTick() {
+  const el = restUI(), left = Math.round((REST.end - Date.now()) / 1000);
+  el.b.textContent = (left < 0 ? '+' : '') + Math.floor(Math.abs(left) / 60) + ':' + pad(Math.abs(left) % 60);
+  el.classList.toggle('over', left <= 0);
+  if (left <= 0 && !REST.beeped) { REST.beeped = true; try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) {} }
+  if (left < -300) stopRest();
+}
+function startRest() {
+  REST.end = Date.now() + restDur() * 1000; REST.beeped = false;
+  restUI().hidden = false; clearInterval(REST.tick); REST.tick = setInterval(restTick, 250); restTick();
+}
+function stopRest() { clearInterval(REST.tick); REST.tick = null; if (REST.el) REST.el.hidden = true; }
 const exsOf = (x, done = true) => groupSets(x.sets).map(([name, ss]) => ({ name, sets: ss.map(s => done ? ({ weight: s.weight, reps: s.reps, done: true }) : ({ weight: '', reps: '', done: false })) }));
 let rdraft = null;
 const hiddenProgs = () => new Set(live('settings').filter(d => d.key.startsWith('hideprog:')).map(d => d.key.slice(9)));
@@ -820,7 +852,7 @@ function renderForm(host) {
       const paint = () => { tr.className = s.done ? 'done' : ''; ck.className = s.done ? 'green' : ''; upd(); chk(); };
       const wIn = h('input', { type: 'number', step: '0.25', min: 0, placeholder: q ? String(q.weight) : '', value: s.weight, style: 'width:4.8em', oninput: e => { s.weight = e.target.value; s.done = s.weight !== '' && s.reps !== ''; paint(); } }),
         rIn = h('input', { type: 'number', step: 1, min: 1, placeholder: q ? String(q.reps) : '', value: s.reps, style: 'width:3.8em', oninput: e => { s.reps = e.target.value; s.done = s.weight !== '' && s.reps !== ''; paint(); } });
-      ck.onclick = () => { if (!s.done) { if (s.weight === '' && q) s.weight = q.weight; if (s.reps === '' && q) s.reps = q.reps; wIn.value = s.weight; rIn.value = s.reps; s.done = s.weight !== '' && s.reps !== ''; } else s.done = false; paint(); };
+      ck.onclick = () => { if (!s.done) { if (s.weight === '' && q) s.weight = q.weight; if (s.reps === '' && q) s.reps = q.reps; wIn.value = s.weight; rIn.value = s.reps; s.done = s.weight !== '' && s.reps !== ''; if (s.done) startRest(); } else s.done = false; paint(); };
       tr.append(h('td', {}, String(j + 1)), h('td', {}, h('small', {}, p0 ? `${p0.weight} × ${p0.reps}` : '–')), h('td', {}, wIn), h('td', {}, rIn), h('td', {}, ck),
         h('td', {}, btn('x', () => { ex.sets.splice(j, 1); renderForm(host); })));
       body.append(tr); paint();
