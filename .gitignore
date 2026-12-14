@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Données personnelles / sensibles (photos, DB, certs, pairing)
+data/

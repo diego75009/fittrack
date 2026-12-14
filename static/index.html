@@ -1,0 +1,1096 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FitTrack</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FitTrack">
+<meta name="theme-color" content="#eceff4">
+<style>
+:root{--canvas:#eceff4;--sheet:#fff;--soft:#f3f5f9;--ink:#12151c;--muted:#6a7180;--line:#e4e8ef;--accent:#3350ff;--accent-ink:#fff;--accent-soft:#e8ecff;--good:#0f8f5a;--good-soft:#e2f5ec;--bad:#d63a3a;--bad-soft:#fdeaea}
+html.dark{color-scheme:dark;--canvas:#000;--sheet:#101217;--soft:#1a1d25;--ink:#f1f3f8;--muted:#8d94a3;--line:#262a33;--accent:#7f93ff;--accent-ink:#0a0d1a;--accent-soft:#1b2142;--good:#4fd197;--good-soft:#0e2a1e;--bad:#ff7b7b;--bad-soft:#2e1416}
+*{box-sizing:border-box}
+body{font:15px/1.5 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--canvas);max-width:680px;margin:0 auto;padding:14px 14px 96px;-webkit-text-size-adjust:100%}
+h1{display:flex;align-items:center;justify-content:space-between;font-size:20px;font-weight:700;letter-spacing:-.02em;margin:2px 2px 10px}
+h2{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.15;margin:4px 0 14px}
+h3{font-size:17px;font-weight:650;letter-spacing:-.01em;margin:26px 0 8px}
+p,form{margin:10px 0}
+a{color:var(--accent)}
+small{color:var(--muted);font-size:13px}
+datalist{display:none}
+#app{background:var(--sheet);border-radius:24px;padding:18px 16px 20px;min-height:55vh}
+#sync{margin:0 2px 10px;font-size:12.5px;color:var(--muted);cursor:pointer}
+#msg{margin:0 0 10px;font-size:14px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:12px;padding:9px 14px}
+#msg:empty{display:none}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;display:flex;justify-content:center;gap:0;background:color-mix(in srgb,var(--sheet) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+#nav a,#nav b{flex:1;max-width:110px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:12px;font-size:10.5px;font-weight:600;text-decoration:none;color:var(--muted)}
+#nav b{color:var(--accent)}
+#nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#nav b svg{stroke-width:2.2}
+input,select,textarea,button{font:inherit;color:var(--ink);max-width:100%}
+input,select,textarea{background:var(--soft);border:1.5px solid transparent;border-radius:12px;padding:9px 12px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);background:var(--sheet)}
+input[type=file]{border:0;padding:4px 0;background:none;width:15em}
+button{background:var(--soft);border:0;border-radius:12px;padding:8px 14px;font-weight:600;cursor:pointer;transition:filter .12s}
+button:hover{filter:brightness(.95)}
+button:active{filter:brightness(.9)}
+button:focus-visible,summary:focus-visible,#nav a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.red{background:var(--bad-soft);color:var(--bad)}
+button.green{background:var(--good-soft);color:var(--good)}
+button.blue{background:var(--accent-soft);color:var(--accent)}
+button.dark,form button:not([type=button]){background:var(--accent);color:var(--accent-ink)}
+td button{padding:3px 9px;font-size:13px;border-radius:9px}
+table{border-collapse:collapse;font-size:14px;margin:10px 0;font-variant-numeric:tabular-nums}
+table[border]{border:0}
+th,td{border:0;border-bottom:1px solid var(--line);padding:9px 12px 9px 0;text-align:left;vertical-align:top}
+th{font-size:12.5px;font-weight:600;color:var(--muted)}
+table.cols{width:100%}
+table.cols td{border:0;padding:0 5px 0 0}
+table.cols td+td{padding:0 0 0 5px}
+table.sets{width:100%;margin:6px 0}
+table.sets td,table.sets th{padding:5px 6px 5px 4px;vertical-align:middle;white-space:nowrap;border-bottom:0}
+table.sets tr.done td{background:var(--good-soft)}
+table.sets tr.done td:first-child{border-radius:10px 0 0 10px}
+table.sets tr.done td:last-child{border-radius:0 10px 10px 0}
+table.sets input{padding:7px 8px;text-align:center;font-weight:600}
+img{border-radius:14px;display:block;background:var(--soft) !important}
+hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+.up{color:var(--bad);font-weight:650}.down{color:var(--good);font-weight:650}
+.card{background:var(--soft);border-radius:18px;padding:14px;margin:12px 0}
+.banner{background:var(--accent-soft);color:var(--ink);border-radius:16px;padding:12px 14px;margin:6px 0 14px;font-size:14px}
+details.menu{display:inline-block;vertical-align:middle}
+details.menu summary{display:inline-block;cursor:pointer;list-style:none;border-radius:12px;padding:8px 12px;background:var(--soft);font-weight:600}
+details.menu summary::-webkit-details-marker{display:none}
+details.menu[open] summary{background:var(--accent-soft);color:var(--accent)}
+details>summary{cursor:pointer;font-weight:600}
+#theme{font-size:13px;padding:6px 12px;border-radius:999px}
+.hero{padding:2px 0 16px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.hero-k{font-size:13.5px;color:var(--muted);font-weight:500}
+.hero-v{font-size:64px;line-height:1.02;font-weight:750;letter-spacing:-.045em;font-variant-numeric:tabular-nums;margin:2px 0 6px}
+.hero-v span{font-size:22px;font-weight:600;letter-spacing:0;color:var(--muted);margin-left:6px}
+.hero-s{font-size:14px;color:var(--muted)}
+.prog{background:var(--soft);border-radius:20px;padding:16px;margin:12px 0}
+.prog-n{font-size:19px;font-weight:700;letter-spacing:-.02em}
+.prog-e{font-size:13.5px;color:var(--muted);margin:3px 0 12px}
+.prog button.go{padding:11px 22px;border-radius:14px;font-size:15px;background:var(--accent);color:var(--accent-ink)}
+label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin:0 0 10px}
+label input,label select{display:block;width:100%;margin-top:4px;font-size:16px;font-weight:500;color:var(--ink)}
+.fields{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:10px}
+.fields.two{grid-template-columns:1fr 1fr}
+.fields label{margin-bottom:0}
+form>label{margin-top:10px}
+form>button{width:100%;padding:12px;margin-top:4px;font-size:15px;border-radius:14px}
+.card input,.card select{background:var(--sheet)}
+table.sets{display:table !important;table-layout:fixed}
+table.sets:not(.s4) th:nth-child(1){width:11%}table.sets:not(.s4) th:nth-child(2){width:23%}table.sets:not(.s4) th:nth-child(3){width:25%}table.sets:not(.s4) th:nth-child(4){width:21%}table.sets:not(.s4) th:nth-child(5){width:10%}table.sets:not(.s4) th:nth-child(6){width:10%}
+table.sets.s4 th:nth-child(1){width:16%}table.sets.s4 th:nth-child(2){width:38%}table.sets.s4 th:nth-child(3){width:32%}table.sets.s4 th:nth-child(4){width:14%}
+table.sets input{width:100% !important;font-size:15px}
+table.sets td{overflow:hidden}
+table.sets td button{padding:5px 0;width:100%;text-align:center}
+.banner.good{background:var(--good-soft);color:var(--good);font-weight:600}
+.figs{display:flex;justify-content:center;gap:18px;margin:10px 0;text-align:center}
+.figs svg{height:230px;width:auto}
+.figs small{color:var(--muted)}
+.mrow{display:grid;grid-template-columns:7.5em 1fr 3em;align-items:center;gap:8px;padding:4px 0;font-size:14px}
+.mrow select{grid-column:2/4;margin:0}
+details .mrow{grid-template-columns:1fr 1.2fr}
+details .mrow select{grid-column:auto}
+.mrow select{width:100%}
+.mbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.mbar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.mrow b{text-align:right}
+@media(max-width:600px){table{display:block;overflow-x:auto}table.cols{display:table}#app{border-radius:22px;padding:16px 13px 18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+</style>
+</head>
+<body>
+<script>try{if(localStorage.getItem("ft-theme")==="dark")document.documentElement.classList.add("dark")}catch(e){}</script>
+<h1>FitTrack <button type="button" id="theme"></button></h1>
+<p id="nav"></p>
+<p id="sync" onclick="location.hash='sync'"></p>
+<p id="msg"></p>
+<div id="app">Chargement…</div>
+<script>
+"use strict";
+/* ============================== utilitaires ============================== */
+const $view = document.getElementById('view');
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  let val;
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'value') val = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) {
+    if (c === null || c === undefined || c === false) continue;
+    e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  if (val !== undefined) e.value = val;
+  return e;
+}
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => iso(new Date());
+const dayNum = s => { const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
+const dateOf = n => { const d = new Date(n * 86400000); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; };
+const addDays = (s, n) => dateOf(dayNum(s) + n);
+const fmtDate = s => { const [y, m, d] = s.split('-'); return `${d}/${m}/${y}`; };
+const fmt = (n, dec = 1) => (n === null || n === undefined || isNaN(n)) ? '–' :
+  Number(n).toLocaleString('fr-FR', { maximumFractionDigits: dec, minimumFractionDigits: 0 });
+const sign = (n, dec = 1) => n === null || isNaN(n) ? '–' : (n > 0 ? '+' : '') + fmt(n, dec);
+const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isNaN(x) ? null : x; };
+const sum = a => a.reduce((x, y) => x + y, 0);
+const mean = a => a.length ? sum(a) / a.length : null;
+const byName = (a, b) => a.localeCompare(b, 'fr');
+
+function toast(msg, isErr) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = isErr ? 'err' : ''; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', isErr ? 5000 : 2200);
+}
+
+/* ============================== état ============================== */
+const S = { weights: [], measures: [], workouts: [], exercises: [], photos: [], routines: [], pairs: [] };
+let tab = (location.hash || '#dashboard').slice(1);
+
+/* ============================== stockage local (IndexedDB) ============================== */
+/* Chaque appareil garde sa propre copie des données ; tout marche hors ligne.
+   Les changements partent vers le PC dès qu'il est joignable (voir « synchronisation »). */
+const KINDS = ['weights', 'measures', 'workouts', 'exercises', 'photos', 'settings'];
+const D = Object.fromEntries(KINDS.map(k => [k, new Map()]));   // documents en mémoire
+const META = { cursor: 0, token: '', offset: 0, lastSync: 0 };
+const blobURLs = new Map(), PENDING = new Set();
+let lastStamp = 0;
+const stamp = () => (lastStamp = Math.max(Date.now() + META.offset, lastStamp + 1));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() :
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
+
+const idb = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('fittrack', 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        d.createObjectStore('docs', { keyPath: ['kind', 'key'] });
+        d.createObjectStore('meta');
+        d.createObjectStore('blobs', { keyPath: 'uid' });
+      };
+      r.onsuccess = () => { idb.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  run(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = idb.db.transaction(store, mode), st = t.objectStore(store);
+      let out; const rq = fn(st);
+      if (rq) rq.onsuccess = () => { out = rq.result; };
+      t.oncomplete = () => res(out);
+      t.onerror = t.onabort = () => rej(t.error);
+    });
+  },
+  getAll: s => idb.run(s, 'readonly', st => st.getAll()),
+  get: (s, k) => idb.run(s, 'readonly', st => st.get(k)),
+  put: (s, v, k) => idb.run(s, 'readwrite', st => k === undefined ? st.put(v) : st.put(v, k)),
+  putMany: (s, vs) => idb.run(s, 'readwrite', st => { vs.forEach(v => st.put(v)); }),
+  del: (s, k) => idb.run(s, 'readwrite', st => st.delete(k)),
+};
+const saveMeta = () => Promise.all(Object.keys(META).map(k => idb.put('meta', META[k], k)));
+const live = kind => [...D[kind].values()].filter(d => !d.deleted);
+
+async function putDocs(list) {
+  const docs = list.map(([kind, key, data]) => {
+    const d = { kind, key, data, updated: stamp(), deleted: 0, dirty: 1 };
+    D[kind].set(key, d); return d;
+  });
+  await idb.putMany('docs', docs); scheduleSync();
+}
+const putDoc = (kind, key, data) => putDocs([[kind, key, data]]);
+async function delDoc(kind, key) {
+  const d = { kind, key, data: null, updated: stamp(), deleted: 1, dirty: 1 };
+  D[kind].set(key, d); await idb.put('docs', d); scheduleSync();
+}
+function setBlobURL(id, blob) { const o = blobURLs.get(id); if (o) URL.revokeObjectURL(o); blobURLs.set(id, URL.createObjectURL(blob)); }
+function freeBlob(id) { const o = blobURLs.get(id); if (o) URL.revokeObjectURL(o); blobURLs.delete(id); PENDING.delete(id); }
+function photoSrc(x) { return blobURLs.get(x.id) || `/photo/${x.id}${META.token ? '?t=' + encodeURIComponent(META.token) : ''}`; }
+function openPhoto(id) {
+  const close = () => { document.removeEventListener('keydown', key); ov.remove(); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  const ov = h('div', { style: 'position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:50;display:flex;flex-direction:column;color:#eee', onclick: close },
+    h('div', { style: 'display:flex;justify-content:flex-end;padding:8px 12px' },
+      h('button', { type: 'button', style: 'background:rgba(255,255,255,.15);color:#fff;border:0;font-size:20px;padding:4px 14px', onclick: close }, '✕')),
+    h('img', { src: photoSrc({ id }), style: 'flex:1;min-height:0;width:100%;object-fit:contain;background:#000' }));
+  document.addEventListener('keydown', key); document.body.append(ov);
+}
+
+/* ---- validation ---- */
+function vdate(s) { if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(Date.parse(s))) throw new Error('Date invalide'); return s; }
+function vnum(v, name, lo = 0, hi = 100000, req = true) {
+  if (v === null || v === undefined || v === '') { if (req) throw new Error(`${name} : valeur requise`); return null; }
+  const x = parseFloat(String(v).replace(',', '.'));
+  if (isNaN(x) || x < lo || x > hi) throw new Error(`${name} : valeur invalide (${lo}–${hi})`);
+  return x;
+}
+function vtext(v, name, max = 120, req = true) {
+  const s = (v === null || v === undefined ? '' : String(v)).trim();
+  if (req && !s) throw new Error(`${name} : valeur requise`);
+  if (s.length > max) throw new Error(`${name} : ${max} caractères max`);
+  return s;
+}
+const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+
+function weightDoc(r) {
+  const date = vdate(r.date), old = D.weights.get(date);
+  const steps = (r.steps === '' || r.steps === null || r.steps === undefined)
+    ? (old && !old.deleted ? old.data.steps ?? null : null) : Math.round(vnum(r.steps, 'Pas', 0, 200000));
+  const why = r.why === undefined ? (old && !old.deleted ? old.data.why || '' : '') : vtext(r.why, 'Pourquoi', 300, false) || '';
+  return ['weights', date, { kg: vnum(r.kg, 'Poids', 20, 400), steps, ...(why ? { why } : {}) }];
+}
+
+/* ---- « API » locale : mêmes routes qu'avant, mais sur les données de cet appareil ---- */
+async function api(method, path, body, headers) {
+  const parts = path.replace(/^\/api\//, '').split('/'), res = parts[0], rest = parts.slice(1);
+  body = body || {}; headers = headers || {};
+  switch (res) {
+    case 'weights':
+      if (method === 'GET') return live('weights').map(d => ({ date: d.key, kg: d.data.kg, steps: d.data.steps ?? null, why: d.data.why || '' })).sort((a, b) => cmp(a.date, b.date));
+      if (method === 'POST' && rest[0] === 'bulk') {
+        if (!Array.isArray(body.rows) || body.rows.length > 5000) throw new Error('Import invalide (5000 lignes max)');
+        await putDocs(body.rows.map(weightDoc)); return { ok: true, count: body.rows.length };
+      }
+      if (method === 'POST') { await putDocs([weightDoc(body)]); return { ok: true }; }
+      if (method === 'DELETE') { await delDoc('weights', vdate(rest[0])); return { ok: true }; }
+      break;
+    case 'measures':
+      if (method === 'GET') return live('measures').map(d => ({ id: encodeURIComponent(d.key), ...d.data })).sort((a, b) => cmp(a.date, b.date) || cmp(a.name, b.name));
+      if (method === 'POST') {
+        const date = vdate(body.date), name = vtext(body.name, 'Mesure', 60);
+        await putDoc('measures', `${date}|${name.toLowerCase()}`, { date, name, cm: vnum(body.cm, 'Valeur', 1, 400) }); return { ok: true };
+      }
+      if (method === 'DELETE') { await delDoc('measures', decodeURIComponent(rest[0])); return { ok: true }; }
+      break;
+    case 'workouts':
+      if (method === 'GET') return live('workouts').map(d => ({ id: d.key, ...d.data })).sort((a, b) => cmp(a.date, b.date) || (a.created - b.created) || cmp(a.id, b.id));
+      if (method === 'POST') {
+        if (!Array.isArray(body.sets) || !body.sets.length || body.sets.length > 500) throw new Error('Ajoute au moins une série (500 max)');
+        const date = vdate(body.date), name = vtext(body.name, 'Nom de séance', 60), notes = vtext(body.notes, 'Notes', 2000, false);
+        const dur = vnum(body.duration_min, 'Durée', 0, 600, false);
+        const old = body.id ? D.workouts.get(body.id) : null;
+        if (body.id && (!old || old.deleted)) throw new Error('Séance introuvable');
+        const order = {}, counts = {}, sets = [];
+        for (const s of body.sets) {
+          const ex = vtext(s.exercise, 'Exercice', 80);
+          if (!(ex in order)) order[ex] = Object.keys(order).length;
+          counts[ex] = (counts[ex] || 0) + 1;
+          sets.push({ exercise: ex, ord: order[ex], set_no: counts[ex], weight: vnum(s.weight, 'Charge', 0, 1000), reps: Math.round(vnum(s.reps, 'Reps', 1, 500)), rpe: vnum(s.rpe, 'RPE', 1, 10, false) });
+        }
+        const list = [['workouts', body.id || uid(), { date, name, notes, duration_min: dur === null ? null : Math.round(dur), created: old ? old.data.created : stamp(), sets }]];
+        for (const ex of Object.keys(order)) { const e = D.exercises.get(ex); if (!e || e.deleted) list.push(['exercises', ex, { rep_min: 6, rep_max: 12, increment: 2.5 }]); }
+        await putDocs(list); return { ok: true };
+      }
+      if (method === 'DELETE') { await delDoc('workouts', rest[0]); return { ok: true }; }
+      break;
+    case 'exercises':
+      if (method === 'GET') return live('exercises').map(d => ({ name: d.key, ...d.data })).sort((a, b) => byName(a.name, b.name));
+      if (method === 'POST' && rest[0] === 'rename') {
+        const o = vtext(body.old, 'Ancien nom', 80), n = vtext(body.new, 'Nouveau nom', 80);
+        const list = [];
+        for (const w of live('workouts')) if (w.data.sets.some(s => s.exercise === o))
+          list.push(['workouts', w.key, { ...w.data, sets: w.data.sets.map(s => s.exercise === o ? { ...s, exercise: n } : s) }]);
+        const oe = D.exercises.get(o), ne = D.exercises.get(n);
+        if (oe && !oe.deleted && (!ne || ne.deleted)) list.push(['exercises', n, { ...oe.data }]);
+        else if (!ne || ne.deleted) list.push(['exercises', n, { rep_min: 6, rep_max: 12, increment: 2.5 }]);
+        if (list.length) await putDocs(list);
+        if (oe && !oe.deleted && o !== n) await delDoc('exercises', o);
+        return { ok: true };
+      }
+      if (method === 'POST') {
+        const rmin = Math.round(vnum(body.rep_min, 'Reps min', 1, 100)), rmax = Math.round(vnum(body.rep_max, 'Reps max', 1, 100));
+        if (rmax < rmin) throw new Error('Reps max doit être ≥ reps min');
+        const nm = vtext(body.name, 'Exercice', 80), oe = D.exercises.get(nm), setup = body.setup !== undefined ? vtext(body.setup, 'Réglage', 2000, false) : (oe && !oe.deleted ? oe.data.setup : undefined);
+        const photo_id = body.photo_id !== undefined ? (body.photo_id || undefined) : (oe && !oe.deleted ? oe.data.photo_id : undefined);
+        await putDoc('exercises', nm, { rep_min: rmin, rep_max: rmax, increment: vnum(body.increment, 'Incrément', 0.25, 100), ...(setup ? { setup } : {}), ...(photo_id ? { photo_id } : {}) });
+        return { ok: true };
+      }
+      break;
+    case 'routines':
+      if (method === 'GET') return live('settings').filter(d => d.key.startsWith('routine:') && Array.isArray(d.data.exercises)).map(d => ({ name: d.key.slice(8), exercises: d.data.exercises.map(e => ({ name: e.name, sets: Array.isArray(e.sets) ? e.sets : Array.from({ length: Math.max(1, Number(e.sets) || 1) }, () => ({ weight: null, reps: null })) })) }));
+      if (method === 'POST') {
+        const nn = v => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Math.max(0, Number(v));
+        const name = vtext(body.name, 'Nom du programme', 60), ex = (body.exercises || []).map(e => ({ name: vtext(e.name, 'Exercice', 80, false) || '', sets: (e.sets || []).slice(0, 20).map(t => ({ weight: nn(t.weight), reps: nn(t.reps) === null ? null : Math.round(nn(t.reps)) })) })).filter(e => e.name).map(e => ({ ...e, sets: e.sets.length ? e.sets : [{ weight: null, reps: null }] }));
+        if (!ex.length) throw new Error('Ajoute au moins un exercice');
+        await putDoc('settings', 'routine:' + name, { exercises: ex }); if (D.settings.get('hideprog:' + name)) await delDoc('settings', 'hideprog:' + name); return { ok: true };
+      }
+      if (method === 'DELETE') { await delDoc('settings', 'routine:' + decodeURIComponent(rest[0])); return { ok: true }; }
+      break;
+    case 'pairs':
+      if (method === 'GET') return live('settings').filter(d => d.key.startsWith('pair:')).map(d => ({ id: d.key.slice(5), ...d.data }));
+      if (method === 'POST') {
+        if (!body.a || !body.b || body.a === body.b) throw new Error('Choisis deux photos différentes');
+        const id = body.id || uid(), old = D.settings.get('pair:' + id);
+        await putDoc('settings', 'pair:' + id, { a: String(body.a), b: String(body.b), created: old && !old.deleted ? old.data.created : stamp() }); return { ok: true };
+      }
+      if (method === 'DELETE') { await delDoc('settings', 'pair:' + rest[0]); return { ok: true }; }
+      break;
+    case 'photos':
+      if (method === 'GET') return live('photos').map(d => ({ id: d.key, ...d.data })).sort((a, b) => cmp(a.date, b.date) || cmp(a.id, b.id));
+      if (method === 'POST') {
+        const date = vdate(headers['X-Date']), pose = headers['X-Pose'];
+        if (!['face', 'profil', 'dos', 'autre', 'exercise'].includes(pose)) throw new Error('Pose invalide');
+        const note = vtext(decodeURIComponent(headers['X-Note'] || ''), 'Note', 300, false);
+        if (!(body instanceof Blob) || !body.size) throw new Error('Fichier vide');
+        if (body.size > 30e6) throw new Error('Fichier trop gros (30 Mo max)');
+        const id = uid();
+        await idb.put('blobs', { uid: id, blob: body, pending: 1 });
+        setBlobURL(id, body); PENDING.add(id);
+        await putDoc('photos', id, { date, pose, note }); return { ok: true };
+      }
+      if (method === 'DELETE') { await delDoc('photos', rest[0]); await idb.del('blobs', rest[0]); freeBlob(rest[0]); return { ok: true }; }
+      break;
+  }
+  throw new Error('Action inconnue');
+}
+
+async function loadAll() {
+  const names = ['weights', 'measures', 'workouts', 'exercises', 'photos', 'routines', 'pairs'];
+  const res = await Promise.all(names.map(n => api('GET', '/api/' + n)));
+  names.forEach((n, i) => S[n] = res[i]);
+}
+async function act(fn, okMsg) {
+  try { await fn(); await loadAll(); render(); if (okMsg) toast(okMsg); }
+  catch (e) { toast(e.message, true); }
+}
+
+/* ============================== synchronisation avec le PC ============================== */
+/* Principe : chaque enregistrement a une date de modification ; le plus récent gagne.
+   Les modifs faites hors ligne restent « en attente » et partent au prochain contact. */
+const SYNC = { running: false, again: false, timer: null, status: 'init', err: '' };
+const pendingCount = () => { let n = PENDING.size; for (const k of KINDS) for (const d of D[k].values()) if (d.dirty) n++; return n; };
+const hdr = extra => ({ 'X-Requested-With': 'fittrack', 'X-Token': META.token || '', ...extra });
+async function fetchT(url, opts, ms = 8000) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: c.signal }); } finally { clearTimeout(t); }
+}
+function updateBadge() {
+  const b = document.getElementById('sync'); if (!b) return;
+  const n = pendingCount();
+  const map = {
+    sync: ['⟳ synchro…', ''], ok: ['● synchronisé', 'good'], init: ['…', ''],
+    offline: [n ? `○ hors ligne · ${n} en attente` : '○ hors ligne', 'warn'], auth: ['🔒 code requis', 'bad']
+  };
+  const [txt, cls] = map[SYNC.status] || map.init;
+  b.textContent = (SYNC.status === 'ok' && n) ? `● ${n} en attente` : txt;
+  b.className = 'pill ' + cls;
+  b.title = META.lastSync ? 'Dernière synchro : ' + new Date(META.lastSync).toLocaleString('fr-FR') : 'Jamais synchronisé';
+}
+function scheduleSync(delay = 1500) { clearTimeout(SYNC.timer); SYNC.timer = setTimeout(syncNow, delay); updateBadge(); }
+let FORM_DIRTY = false;   // un formulaire est en cours de saisie : on ne rafraîchit pas la page sous les doigts
+const isEditing = () => FORM_DIRTY || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement && document.activeElement.tagName);
+
+async function syncNow() {
+  if (SYNC.running) { SYNC.again = true; return; }
+  if (navigator.onLine === false) { SYNC.status = 'offline'; updateBadge(); return; }
+  SYNC.running = true; SYNC.status = 'sync'; updateBadge();
+  let changed = false;
+  try {
+    const dirty = []; for (const k of KINDS) for (const d of D[k].values()) if (d.dirty) dirty.push(d);
+    const t0 = Date.now();
+    const r = await fetchT('/api/sync', {
+      method: 'POST', headers: hdr({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ cursor: META.cursor, changes: dirty.map(({ kind, key, data, updated, deleted }) => ({ kind, key, data, updated, deleted })) })
+    }, 25000);
+    if (r.status === 401) { SYNC.status = 'auth'; return; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const resp = await r.json(), t1 = Date.now();
+    META.offset = resp.now - (t0 + t1) / 2;
+    const writes = [];
+    for (const d of dirty) { const cur = D[d.kind].get(d.key); if (cur && cur.dirty && cur.updated === d.updated) { cur.dirty = 0; writes.push(cur); } }
+    for (const c of resp.changes) {
+      if (!D[c.kind]) continue;
+      const cur = D[c.kind].get(c.key);
+      if (!cur || c.updated > cur.updated) {
+        const nd = { kind: c.kind, key: c.key, data: c.data, updated: c.updated, deleted: c.deleted ? 1 : 0, dirty: 0 };
+        D[c.kind].set(c.key, nd); writes.push(nd); changed = true;
+        if (c.kind === 'photos' && nd.deleted) { await idb.del('blobs', c.key); freeBlob(c.key); }
+      }
+    }
+    await idb.putMany('docs', writes);
+    META.cursor = resp.cursor; META.lastSync = Date.now(); await saveMeta();
+    if (await syncPhotos()) changed = true;
+    SYNC.status = 'ok';
+  } catch (e) {
+    SYNC.status = e.message === 'auth' ? 'auth' : 'offline'; SYNC.err = e.message;
+  } finally {
+    SYNC.running = false; updateBadge();
+    if (changed) { await loadAll(); if (isEditing()) SYNC.stale = true; else render(); }
+    if (SYNC.again) { SYNC.again = false; scheduleSync(500); }
+  }
+}
+
+async function syncPhotos() {
+  let changed = false;
+  for (const b of await idb.getAll('blobs')) {                       // 1) envoyer les photos en attente
+    if (!b.pending) continue;
+    const doc = D.photos.get(b.uid);
+    if (!doc || doc.deleted) { await idb.del('blobs', b.uid); freeBlob(b.uid); continue; }
+    const r = await fetchT('/api/photo/' + b.uid, { method: 'POST', headers: hdr(), body: b.blob }, 90000);
+    if (r.status === 401) throw new Error('auth');
+    if (!r.ok) continue;
+    const j = await r.json();
+    if (j.converted) { await idb.del('blobs', b.uid); freeBlob(b.uid); changed = true; }
+    else { b.pending = 0; await idb.put('blobs', b); PENDING.delete(b.uid); }
+  }
+  const have = new Set((await idb.getAll('blobs')).map(b => b.uid));   // 2) récupérer celles qu'on n'a pas encore
+  for (const d of live('photos')) {
+    if (have.has(d.key)) continue;
+    const r = await fetchT('/photo/' + d.key, { headers: hdr() }, 40000);
+    if (!r.ok) continue;
+    const blob = await r.blob();
+    await idb.put('blobs', { uid: d.key, blob, pending: 0 }); setBlobURL(d.key, blob); changed = true;
+  }
+  return changed;
+}
+
+/* ============================== démarrage (local d'abord) ============================== */
+async function initApp() {
+  await idb.open();
+  for (const d of await idb.getAll('docs')) if (D[d.kind]) D[d.kind].set(d.key, d);
+  for (const k of Object.keys(META)) { const v = await idb.get('meta', k); if (v !== undefined) META[k] = v; }
+  for (const b of await idb.getAll('blobs')) { setBlobURL(b.uid, b.blob); if (b.pending) PENDING.add(b.uid); }
+  await loadAll(); render(); updateBadge();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { });
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+  syncNow();
+  setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 30000);
+  window.addEventListener('online', () => syncNow());
+  window.addEventListener('offline', () => { SYNC.status = 'offline'; updateBadge(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+}
+
+/* ============================== calculs ============================== */
+function avgWindow(rows, key, endDate, days) {
+  const hi = dayNum(endDate), lo = hi - days + 1;
+  const v = rows.filter(r => { const n = dayNum(r.date); return n >= lo && n <= hi && r[key] !== null && r[key] !== undefined; }).map(r => r[key]);
+  return mean(v);
+}
+const lastRow = rows => rows.length ? rows[rows.length - 1] : null;
+const e1rm = (w, r) => w * (1 + r / 30);   // Epley
+const exCfg = n => S.exercises.find(e => e.name === n) || { rep_min: 6, rep_max: 12, increment: 2.5 };
+
+function sessionsOf(ex) {
+  const out = [];
+  let best = 0;
+  for (const w of S.workouts) {
+    const sets = w.sets.filter(s => s.exercise === ex);
+    if (!sets.length) continue;
+    const top = Math.max(...sets.map(s => s.weight));
+    const est = Math.max(...sets.map(s => e1rm(s.weight, s.reps)));
+    const vol = sum(sets.map(s => s.weight * s.reps));
+    const pr = est > best + 1e-9 && out.length > 0;
+    best = Math.max(best, est);
+    out.push({ id: w.id, date: w.date, name: w.name, sets, top, est, vol, pr });
+  }
+  return out;
+}
+function suggest(ex, draftId, draftDate) {
+  let last = null;
+  for (const w of S.workouts) {
+    if (w.id === draftId || w.date > draftDate) continue;
+    if (w.sets.some(s => s.exercise === ex)) last = w;
+  }
+  if (!last) return null;
+  const sets = last.sets.filter(s => s.exercise === ex);
+  const top = Math.max(...sets.map(s => s.weight));
+  const minReps = Math.min(...sets.filter(s => s.weight === top).map(s => s.reps));
+  const cfg = exCfg(ex);
+  const goal = minReps >= cfg.rep_max
+    ? `toutes les séries ≥ ${cfg.rep_max} reps → passe à ${fmt(top + cfg.increment, 2)} kg`
+    : `garde ${fmt(top, 2)} kg et vise ${minReps + 1} reps sur chaque série`;
+  return { date: last.date, text: sets.map(s => `${fmt(s.weight, 2)}×${s.reps}`).join(' · '), goal };
+}
+
+/* ============================== interface minimale ============================== */
+function msg(t) { const m = document.getElementById('msg'); m.textContent = t || ''; clearTimeout(msg.t); if (t) msg.t = setTimeout(() => { m.textContent = ''; }, 6000); }
+function toast(t) { msg(t); }
+const weightAt = d => avgWindow(S.weights, 'kg', d, 7) ?? avgWindow(S.weights, 'kg', d, 14);
+const sets2txt = ss => ss.map(s => `${fmt(s.weight, 2)}×${s.reps}`).join(' · ');
+const btn = (label, fn) => {
+  const t = String(label), cls = /^(supprimer|x$)/i.test(t) ? 'red' : /^(\+|Ajouter)/.test(t) ? 'green' : t === '=' ? 'blue' : /^(Enregistrer|Importer)/i.test(t) ? 'dark' : '';
+  const title = t === 'x' ? 'Supprimer cette série' : t === '=' ? 'Copier la série précédente' : '';
+  return h('button', { type: 'button', onclick: fn, class: cls, title }, label);
+};
+const del = (q, fn) => btn('supprimer', () => { if (confirm(q)) fn(); });
+
+const VIEWS = { weight: ['Poids', viewWeight], workouts: ['Séances', viewWorkouts], progress: ['Progression', viewProgress], photos: ['Photos', viewPhotos], measures: ['Mensurations', viewMeasures], sync: ['Synchro', viewSync] };
+const ICONS = Object.fromEntries(Object.entries({
+  weight: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10a4 4 0 0 1 8 0"/><path d="M12 10l1.6-2"/>',
+  workouts: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+  progress: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  photos: '<rect x="3" y="5.5" width="18" height="14" rx="3"/><circle cx="12" cy="12.5" r="3.6"/><path d="M8.5 5.5l1.2-2h4.6l1.2 2"/>',
+  measures: '<path d="M3.5 15.5l12-12 5 5-12 12z"/><path d="M8 11l2 2M11 8l2 2M5.5 13.5l1.5 1.5"/>',
+  sync: '<path d="M20 11a8 8 0 0 0-14.4-4"/><path d="M4 13a8 8 0 0 0 14.4 4"/><path d="M5 3v4h4M19 21v-4h-4"/>' }).map(([k, v]) => [k, `<svg viewBox="0 0 24 24" aria-hidden="true">${v}</svg>`]));
+function render() {
+  SYNC.stale = false; FORM_DIRTY = false;
+  if (!VIEWS[tab]) tab = 'weight';
+  const nav = document.getElementById('nav'); nav.replaceChildren();
+  Object.entries(VIEWS).forEach(([k, [label]], i) => {
+    const el = k === tab ? h('b') : h('a', { href: '#' + k }); el.innerHTML = (ICONS[k] || '') + '<span></span>'; el.lastChild.textContent = label; nav.append(el);
+  });
+  document.getElementById('app').replaceChildren(VIEWS[tab][1]());
+  updateBadge();
+}
+['input', 'change'].forEach(ev => document.getElementById('app').addEventListener(ev, () => { FORM_DIRTY = true; }));
+window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (VIEWS[t]) { tab = t; render(); } });
+function updateBadge() {
+  const b = document.getElementById('sync'); if (!b) return;
+  const n = pendingCount();
+  const t = { sync: 'synchronisation…', ok: 'synchronisé', init: '', offline: 'hors ligne', auth: 'code d’appairage requis' }[SYNC.status] || '';
+  b.textContent = (t ? t[0].toUpperCase() + t.slice(1) : '') + (n ? `${t ? ' · ' : ''}${n} en attente` : '');
+  b.title = META.lastSync ? 'Dernière synchro : ' + new Date(META.lastSync).toLocaleString('fr-FR') : 'Jamais synchronisé';
+}
+
+/* ---------- Import du Google Sheet (.xlsx ou .csv) ---------- */
+async function inflateRaw(u8) {
+  const s = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+function unzip(buf) {
+  const v = new DataView(buf), u8 = new Uint8Array(buf), files = {};
+  let e = u8.length - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('Fichier .xlsx invalide');
+  const n = v.getUint16(e + 10, true); let p = v.getUint32(e + 16, true);
+  for (let i = 0; i < n && v.getUint32(p, true) === 0x02014b50; i++) {
+    const nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true);
+    files[new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl))] = { m: v.getUint16(p + 10, true), cs: v.getUint32(p + 20, true), off: v.getUint32(p + 42, true) };
+    p += 46 + nl + xl + cl;
+  }
+  return async name => {
+    const f = files[name]; if (!f) return null;
+    const nl = v.getUint16(f.off + 26, true), xl = v.getUint16(f.off + 28, true), s0 = f.off + 30 + nl + xl;
+    const data = u8.subarray(s0, s0 + f.cs);
+    return new TextDecoder().decode(f.m === 0 ? data : await inflateRaw(data));
+  };
+}
+async function readXlsx(buf) {
+  const get = unzip(buf), dom = s => new DOMParser().parseFromString(s, 'application/xml');
+  const RNS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const wb = dom(await get('xl/workbook.xml')), rels = dom(await get('xl/_rels/workbook.xml.rels'));
+  const target = {}; for (const r of rels.getElementsByTagName('Relationship')) target[r.getAttribute('Id')] = r.getAttribute('Target');
+  const ss = []; const sx = await get('xl/sharedStrings.xml');
+  if (sx) for (const si of dom(sx).getElementsByTagName('si')) ss.push([...si.getElementsByTagName('t')].map(t => t.textContent).join(''));
+  const out = [];
+  for (const sh of wb.getElementsByTagName('sheet')) {
+    let t = target[sh.getAttributeNS(RNS, 'id') || sh.getAttribute('r:id')] || ''; t = t.replace(/^\//, ''); if (!t.startsWith('xl/')) t = 'xl/' + t;
+    const xml = await get(t); if (!xml) continue;
+    const rows = [];
+    for (const r of dom(xml).getElementsByTagName('row')) {
+      const row = [];
+      for (const c of r.getElementsByTagName('c')) {
+        const col = c.getAttribute('r').replace(/\d+/, '').split('').reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+        const ty = c.getAttribute('t'), ve = c.getElementsByTagName('v')[0], val = ve ? ve.textContent : '';
+        row[col] = ty === 's' ? ss[+val] : ty === 'inlineStr' ? [...c.getElementsByTagName('t')].map(x => x.textContent).join('') : (ty === 'str' || ty === 'b' || ty === 'e') ? val : (val === '' ? '' : parseFloat(val));
+      }
+      for (let i = 0; i < row.length; i++) if (row[i] === undefined) row[i] = '';
+      rows.push(row);
+    }
+    out.push({ name: sh.getAttribute('name'), rows });
+  }
+  return out;
+}
+function parseCSV(text) {
+  const first = text.split('\n')[0], d = [';', '\t', ','].map(c => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === d) { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return [{ name: 'csv', rows }];
+}
+function toIsoDate(c) {
+  if (typeof c === 'number') { if (c < 20000) return null; return dateOf(Math.round(c) - 25569); }   // numéro de série Excel/Sheets
+  const s = String(c).trim(); let m;
+  if ((m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/))) return `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return `${m[1]}-${m[2]}-${m[3]}`;
+  return null;
+}
+function weightsFromSheets(sheets) {
+  const cand = sheets.slice().sort((a, b) => (/quotidien/i.test(b.name) ? 1 : 0) - (/quotidien/i.test(a.name) ? 1 : 0));
+  for (const sh of cand) {
+    const hi = sh.rows.findIndex(r => r.some(c => /^date$/i.test(String(c).trim())) && r.some(c => /poids/i.test(String(c))));
+    if (hi < 0) continue;
+    const hd = sh.rows[hi].map(c => String(c).trim());
+    const ci = hd.findIndex(c => /^date$/i.test(c)), ck = hd.findIndex(c => /poids/i.test(c)), cs = hd.findIndex(c => /^(steps|pas)$/i.test(c)), cw = hd.findIndex(c => /^pourquoi/i.test(c));
+    const rows = []; let skipped = 0;
+    for (const r of sh.rows.slice(hi + 1)) {
+      const date = toIsoDate(r[ci] ?? ''); const kg = typeof r[ck] === 'number' ? r[ck] : num(r[ck] ?? '');
+      if (!date) continue;
+      if (kg === null || kg < 20 || kg > 400) { if (r[ck] !== undefined && r[ck] !== '') skipped++; continue; }
+      const st = cs >= 0 ? (typeof r[cs] === 'number' ? r[cs] : num(r[cs] ?? '')) : null;
+      rows.push({ date, kg, steps: st === null ? null : Math.round(st), why: cw >= 0 ? String(r[cw] ?? '').trim() : undefined });
+    }
+    return { rows, skipped, sheet: sh.name };
+  }
+  throw new Error('Colonnes « Date » et « Poids » introuvables dans ce fichier');
+}
+
+/* ---------- Poids ---------- */
+let wMonth = null;
+const arrowK = d => d === null ? '' : h('span', { class: d < 0 ? 'down' : d > 0 ? 'up' : '' }, (d < 0 ? '▼ ' : d > 0 ? '▲ ' : '= ') + sign(d, 2) + ' kg');
+function viewWeight() {
+  const w = h('div', {}, h('h2', {}, 'Poids'));
+  const lab = (t, el) => h('label', {}, t, el), d = h('input', { type: 'date', value: today(), required: true }), kg = h('input', { type: 'text', inputmode: 'decimal', required: true }), st = h('input', { type: 'number', min: 0 }), why = h('input', { placeholder: 'ex : McDo la veille' });
+  w.append(h('form', { onsubmit: e => { e.preventDefault(); act(() => api('POST', '/api/weights', { date: d.value, kg: kg.value, steps: st.value, why: why.value.trim() === '' ? undefined : why.value }), 'Enregistré'); } },
+    h('div', { class: 'fields' }, lab('Date', d), lab('Poids (kg)', kg), lab('Pas', st)), lab('Pourquoi ? Qu’est-ce qui s’est passé la veille', why), h('button', {}, 'Ajouter la pesée')));
+  const f = h('input', { type: 'file', accept: '.xlsx,.csv,text/csv' });
+  w.append(h('details', { style: 'margin:14px 0' }, h('summary', {}, 'Importer mon Google Sheet'), h('p', {}, h('small', {}, 'Dans Google Sheets : Fichier → Télécharger → .xlsx'), h('br'), f, ' ', btn('Importer', async () => {
+    if (!f.files.length) return msg('Choisis un fichier');
+    try {
+      const file = f.files[0], sheets = /\.xlsx$/i.test(file.name) ? await readXlsx(await file.arrayBuffer()) : parseCSV(await file.text());
+      const r = weightsFromSheets(sheets);
+      if (!r.rows.length) return msg('Aucune pesée trouvée');
+      if (!confirm(`${r.rows.length} pesées (${fmtDate(r.rows[0].date)} → ${fmtDate(r.rows[r.rows.length - 1].date)}) vont être importées, les dates déjà présentes seront remplacées. Continuer ?`)) return;
+      act(() => api('POST', '/api/weights/bulk', { rows: r.rows }), `${r.rows.length} pesées importées${r.skipped ? ` (${r.skipped} ignorées)` : ''}`);
+    } catch (e) { msg('Import impossible : ' + e.message); }
+  }))));
+  const rows = S.weights.map(r => ({ ...r, avg: avgWindow(S.weights, 'kg', r.date, 7), prev: avgWindow(S.weights, 'kg', addDays(r.date, -7), 7) }));
+  const wk = new Map();
+  for (const r of S.weights) { const dow = (new Date(r.date + 'T00:00:00').getDay() + 6) % 7, m = addDays(r.date, -dow); if (!wk.has(m)) wk.set(m, []); wk.get(m).push(r); }
+  const weeks = [...wk].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([m, a], i, all) => ({ m, n: a.length, avg: mean(a.map(r => r.kg)), st: mean(a.filter(r => r.steps !== null && r.steps !== undefined).map(r => r.steps)), d: i && addDays(all[i - 1][0], 7) === m ? mean(a.map(r => r.kg)) - mean(all[i - 1][1].map(r => r.kg)) : null }));
+  const short = d => fmtDate(d).slice(0, 5), arrow = (d, big) => d === null ? '' : h('span', { class: d < 0 ? 'down' : d > 0 ? 'up' : '' }, (d < 0 ? '▼ ' : d > 0 ? '▲ ' : '= ') + sign(d, 2) + ' kg');
+  if (weeks.length) {
+    const c = weeks[weeks.length - 1];
+    const first = S.weights[0], lastW = S.weights[S.weights.length - 1];
+    w.insertBefore(h('div', { class: 'hero' }, h('div', { class: 'hero-k' }, `Dernière pesée · ${fmtDate(lastW.date)}`), h('div', { class: 'hero-v' }, fmt(lastW.kg, 1), h('span', {}, 'kg')),
+      c.d === null ? '' : h('div', { class: 'hero-s' }, arrow(c.d), ` cette semaine, moyenne ${fmt(c.avg, 2)} kg`),
+      h('div', { class: 'hero-s' }, `Depuis le début (${fmtDate(first.date)}) : `, arrow(lastW.kg - first.kg))), w.children[1]);
+    w.append(      h('h3', {}, 'Semaine par semaine'),
+      h('table', { class: 'cols', border: 1, cellpadding: 3 }, h('thead', {}, h('tr', {}, ['Semaine', 'Poids moyen', 'Évolution vs semaine d’avant', 'Pas par jour (moyenne)', 'Jours pesés'].map(x => h('th', {}, x)))),
+        h('tbody', {}, weeks.slice().reverse().map(x => h('tr', {}, h('td', {}, `${short(x.m)} → ${short(addDays(x.m, 6))}`), h('td', {}, h('b', {}, fmt(x.avg, 2) + ' kg')), h('td', {}, arrow(x.d)), h('td', {}, x.st === null ? '' : fmt(x.st, 0)), h('td', {}, `${x.n} / 7`))))),
+      h('h3', {}, 'Jour par jour'));
+  }
+  w.append(h('table', { border: 1, cellpadding: 3 }, h('thead', {}, h('tr', {}, ['Date', 'Poids', 'Moy. 7 j', 'Δ vs 7 j avant', 'Pas', 'Pourquoi', ''].map(x => h('th', {}, x)))),
+    h('tbody', {}, rows.slice().reverse().map(r => h('tr', {}, h('td', {}, fmtDate(r.date)), h('td', {}, fmt(r.kg, 2)), h('td', {}, fmt(r.avg, 2)),
+      h('td', {}, r.prev === null ? '' : sign(r.avg - r.prev, 2)), h('td', {}, r.steps === null ? '' : fmt(r.steps, 0)), h('td', {}, r.why || ''),
+      h('td', {}, del('Supprimer cette pesée ?', () => act(() => api('DELETE', '/api/weights/' + r.date)))))))));
+  return w;
+}
+
+/* ---------- Séances ---------- */
+let draft = null;
+const newDraft = () => ({ id: null, date: today(), name: '', notes: '', duration: '', exercises: [] });
+const groupSets = sets => { const m = new Map(); sets.forEach(s => { if (!m.has(s.exercise)) m.set(s.exercise, []); m.get(s.exercise).push(s); }); return [...m]; };
+const exsOf = (x, done = true) => groupSets(x.sets).map(([name, ss]) => ({ name, sets: ss.map(s => done ? ({ weight: s.weight, reps: s.reps, done: true }) : ({ weight: '', reps: '', done: false })) }));
+let rdraft = null;
+const hiddenProgs = () => new Set(live('settings').filter(d => d.key.startsWith('hideprog:')).map(d => d.key.slice(9)));
+const deleteProg = name => act(async () => {
+  if (routineOf(name)) await api('DELETE', '/api/routines/' + encodeURIComponent(name));
+  await putDoc('settings', 'hideprog:' + name, { t: Date.now() }); rdraft = null; }, 'Programme supprimé');
+
+const routineOf = n => S.routines.find(r => r.name === n);
+function routineEditor() {
+  const w = h('div', {}, h('h2', {}, 'Séances'), h('datalist', { id: 'exlist' }, S.exercises.map(e => h('option', { value: e.name }))));
+  const draw = () => {
+    host.replaceChildren();
+    host.append(h('div', { class: 'banner' }, rdraft.orig
+      ? [h('b', {}, `✏ Tu modifies le programme « ${rdraft.orig} »`), h('br'), 'Ça change ta séance type pour les prochaines fois. Rien n’est ajouté à ton historique.']
+      : [h('b', {}, 'Nouveau programme'), h('br'), 'Choisis son nom et ses exercices. Ça ne crée aucune séance dans l’historique.']));
+    host.append(h('p', {}, 'Nom du programme ', h('input', { value: rdraft.name, size: 14, placeholder: 'ex : Push', oninput: e => { rdraft.name = e.target.value; } })));
+    rdraft.exercises.forEach((x, i) => {
+      const nameIn = h('input', { list: 'exlist', value: x.name, placeholder: 'Exercice', size: 22, style: 'font-weight:600', oninput: e => { x.name = e.target.value; }, onchange: () => draw() });
+      const card = h('div', { class: 'card' }, h('div', {}, nameIn, ' ',
+        btn('↑', () => { if (i) { [rdraft.exercises[i - 1], rdraft.exercises[i]] = [rdraft.exercises[i], rdraft.exercises[i - 1]]; draw(); } }),
+        btn('↓', () => { if (i < rdraft.exercises.length - 1) { [rdraft.exercises[i + 1], rdraft.exercises[i]] = [rdraft.exercises[i], rdraft.exercises[i + 1]]; draw(); } }),
+        btn('supprimer l’exercice', () => { rdraft.exercises.splice(i, 1); draw(); })));
+      const nm = x.name.trim(), cfg = exCfg(nm);
+      if (nm) {
+        const photoP = h('p', {});
+        if (cfg.photo_id) photoP.append(h('img', { src: photoSrc({ id: cfg.photo_id }), title: 'Agrandir', onclick: () => openPhoto(cfg.photo_id), style: 'width:72px;height:72px;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px;cursor:zoom-in' }));
+        const file = h('input', { type: 'file', accept: 'image/*' });
+        photoP.append(h('label', {}, cfg.photo_id ? 'Changer la photo : ' : 'Ajouter une photo : ', file), ' ',
+          btn('Téléverser', () => {
+            if (!file.files.length) return msg('Choisis un fichier');
+            act(async () => {
+              const blob = await prepImage(file.files[0]), id = uid();
+              await idb.put('blobs', { uid: id, blob, pending: 1 });
+              setBlobURL(id, blob); PENDING.add(id);
+              await putDoc('photos', id, { date: today(), pose: 'exercise', note: '' });
+              const old = cfg.photo_id;
+              await api('POST', '/api/exercises', { name: nm, rep_min: cfg.rep_min, rep_max: cfg.rep_max, increment: cfg.increment, photo_id: id });
+              if (old) await delDoc('photos', old);
+            }, 'Photo enregistrée');
+          }));
+        if (cfg.photo_id) photoP.append(' ', del('Supprimer la photo de cet exercice ?', () => act(async () => {
+          const old = cfg.photo_id;
+          await api('POST', '/api/exercises', { name: nm, rep_min: cfg.rep_min, rep_max: cfg.rep_max, increment: cfg.increment, photo_id: '' });
+          await delDoc('photos', old);
+        }, 'Photo supprimée')));
+        card.append(photoP);
+        const setupTxt = h('textarea', { rows: 2, style: 'width:100%;margin:0 0 6px;resize:vertical;font:inherit', placeholder: 'Réglage / description (niveau poulie, siège, repères…)' });
+        setupTxt.value = cfg.setup || '';
+        card.append(h('p', {}, setupTxt, ' ', btn('Enregistrer la description', () => act(() => api('POST', '/api/exercises', { name: nm, rep_min: cfg.rep_min, rep_max: cfg.rep_max, increment: cfg.increment, setup: setupTxt.value }), 'Enregistré'))));
+      }
+      const body = h('tbody');
+      x.sets.forEach((t, j) => body.append(h('tr', {}, h('td', {}, String(j + 1)),
+        h('td', {}, h('input', { type: 'number', step: '0.25', min: 0, value: t.weight ?? '', placeholder: 'kg', style: 'width:5em', oninput: e => { t.weight = e.target.value; } })),
+        h('td', {}, h('input', { type: 'number', step: 1, min: 1, value: t.reps ?? '', placeholder: 'reps', style: 'width:4em', oninput: e => { t.reps = e.target.value; } })),
+        h('td', {}, btn('x', () => { x.sets.splice(j, 1); draw(); })))));
+      card.append(h('table', { class: 'sets s4' }, h('thead', {}, h('tr', {}, ['Série', 'Kg', 'Reps', ''].map(c => h('th', {}, c)))), body),
+        h('button', { type: 'button', style: 'width:100%;margin-top:6px', onclick: () => { const l = x.sets[x.sets.length - 1]; x.sets.push(l ? { weight: l.weight, reps: l.reps } : { weight: null, reps: null }); draw(); } }, '+ Ajouter une série'));
+      host.append(card);
+    });
+    host.append(h('p', {}, btn('+ exercice', () => { rdraft.exercises.push({ name: '', sets: [{ weight: null, reps: null }] }); draw(); })));
+    host.append(h('p', {}, h('button', { type: 'button', class: 'dark', style: 'padding:12px 22px;font-weight:600', onclick: () => {
+        const name = rdraft.name.trim(); if (!name) return msg('Donne un nom au programme');
+        act(async () => { await api('POST', '/api/routines', { name, exercises: rdraft.exercises });
+          if (rdraft.orig && rdraft.orig !== name && routineOf(rdraft.orig)) await api('DELETE', '/api/routines/' + encodeURIComponent(rdraft.orig));
+          rdraft = null; }, 'Programme enregistré');
+      } }, 'Enregistrer le programme'), ' ',
+      btn('Annuler', () => { rdraft = null; render(); scrollTo(0, 0); }), ' ',
+      rdraft.orig ? del('Supprimer ce programme ? Tes séances passées restent dans l’historique.', () => deleteProg(rdraft.orig)) : ''));
+  };
+  const host = h('div'); w.append(host); draw(); return w;
+}
+function viewWorkouts() {
+  if (rdraft) return routineEditor();
+  const w = h('div', {}, h('h2', {}, 'Séances'));
+  if (draft) { const host = h('div'); w.append(host); renderForm(host); return w; }
+  /* ---- écran d'accueil : choisir sa séance ---- */
+  const progs = []; for (const x of S.workouts) if (!progs.includes(x.name)) progs.push(x.name);
+  for (const r of S.routines) if (!progs.includes(r.name)) progs.push(r.name);
+  const hid = hiddenProgs(); for (let i = progs.length - 1; i >= 0; i--) if (hid.has(progs[i])) progs.splice(i, 1);
+  const start = name => {
+    const r = routineOf(name), last = S.workouts.filter(x => x.name === name).pop();
+    draft = { id: null, date: today(), name, notes: '', duration: '',
+      exercises: r ? r.exercises.map(e => ({ name: e.name, sets: e.sets.map(t => ({ weight: '', reps: '', done: false, tw: t.weight, tr: t.reps })) })) : last ? exsOf(last, false) : [] };
+    render(); scrollTo(0, 0);
+  };
+  const exOf = name => { const r = routineOf(name), last = S.workouts.filter(x => x.name === name).pop();
+    return r ? r.exercises.map(e => ({ name: e.name, sets: e.sets.map(t => ({ ...t })) })) : last ? groupSets(last.sets).map(([n, ss]) => ({ name: n, sets: ss.map(t => ({ weight: t.weight, reps: t.reps })) })) : []; };
+  const editProg = name => { rdraft = { orig: name, name, exercises: exOf(name) }; render(); scrollTo(0, 0); };
+  const dupProg = name => {
+    let nn = name + ' (copie)', k = 2; while (progs.includes(nn)) nn = `${name} (copie ${k++})`;
+    act(async () => { await api('POST', '/api/routines', { name: nn, exercises: exOf(name) }); rdraft = { orig: nn, name: nn, exercises: exOf(name) }; }, 'Programme dupliqué — modifie-le puis enregistre');
+  };
+  w.append(h('p', {}, h('b', {}, 'Quelle séance fais-tu aujourd’hui ?')));
+  progs.forEach(n => { const names = exOf(n).map(e => e.name), more = names.length > 3 ? ` +${names.length - 3}` : '';
+    w.append(h('div', { class: 'prog' }, h('div', { class: 'prog-n' }, n), h('div', { class: 'prog-e' }, names.length ? names.slice(0, 3).join(', ') + more : 'Aucun exercice'),
+      h('button', { type: 'button', class: 'go', onclick: () => start(n) }, 'Commencer'), ' ',
+      h('details', { class: 'menu' }, h('summary', { title: 'Options du programme' }, '⚙'), h('span', {}, ' ', btn('Modifier', () => editProg(n)), ' ', btn('Dupliquer', () => dupProg(n)), ' ', del(`Supprimer le programme « ${n} » ? Tes séances passées restent dans l’historique.`, () => deleteProg(n)))))); });
+  if (progs.length) w.append(h('p', {}, h('small', {}, 'Une séance s’ouvre avec tes derniers poids. L’engrenage ⚙ permet de modifier, dupliquer ou supprimer un programme sans toucher à l’historique.')));
+  w.append(h('p', {}, btn('+ Programme', () => { rdraft = { orig: null, name: '', exercises: [{ name: '', sets: [{ weight: null, reps: null }] }] }; render(); }), ' ', btn('+ Séance libre', () => { draft = newDraft(); render(); })));
+  if (S.workouts.length) {
+    const hist = h('details', {}, h('summary', {}, 'Historique — corriger ou supprimer une ancienne séance'));
+    for (const x of S.workouts.slice().reverse()) hist.append(h('div', { class: 'card' }, h('b', {}, `${fmtDate(x.date)} — ${x.name}`), ' ',
+      btn('modifier', () => { draft = { id: x.id, date: x.date, name: x.name, notes: x.notes || '', duration: x.duration_min ?? '', exercises: exsOf(x) }; render(); scrollTo(0, 0); }), ' ',
+      del('Supprimer cette séance ?', () => act(() => api('DELETE', '/api/workouts/' + x.id))),
+      groupSets(x.sets).map(([ex, ss]) => h('span', {}, h('br'), `${ex} : ${sets2txt(ss)}`))));
+    w.append(h('br'), hist);
+  }
+  return w;
+}
+let AC = null;
+const wakeAudio = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} };
+['touchstart', 'pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, wakeAudio, { passive: true }));
+function ding() { try { wakeAudio(); if (!AC) return; const t = AC.currentTime; [[659, 0], [880, .14], [1319, .28]].forEach(([f, d]) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.3, t + d + .02); g.gain.exponentialRampToValueAtTime(.001, t + d + .35); o.connect(g); g.connect(AC.destination); o.start(t + d); o.stop(t + d + .4); }); if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) {} }
+function renderForm(host) {
+  host.replaceChildren();
+  const dl = h('datalist', { id: 'exlist' }, S.exercises.map(e => h('option', { value: e.name })));
+  const orig = draft.id ? S.workouts.find(x => x.id === draft.id) : null;
+  host.append(dl, h('div', { class: 'banner' }, draft.id
+    ? [h('b', {}, `✏ Tu modifies la séance du ${fmtDate(orig ? orig.date : draft.date)}`), h('br'), 'Elle est déjà enregistrée : tes changements vont remplacer l’ancienne version.']
+    : [h('b', {}, 'Séance en cours — pas encore enregistrée'), h('br'), 'Elle sera ajoutée à ton historique quand tu cliqueras sur « Enregistrer la séance » en bas.']));
+  host.append(h('div', { class: 'fields two' }, h('label', {}, 'Séance', h('input', { value: draft.name, placeholder: 'ex : Push', oninput: e => { draft.name = e.target.value; } })),
+    h('label', {}, 'Date', h('input', { type: 'date', value: draft.date, oninput: e => { draft.date = e.target.value; }, onchange: () => renderForm(host) }))));
+  const summ = h('p', { style: 'font-weight:600' }), upd = () => { const ds = draft.exercises.flatMap(e => e.sets.filter(t => t.done)); summ.textContent = `Séries validées : ${ds.length} · Volume : ${fmt(sum(ds.map(t => (parseFloat(t.weight) || 0) * (parseFloat(t.reps) || 0))), 0)} kg`; };
+  host.append(summ);
+  draft.exercises.forEach((ex, i) => {
+    const hint = h('small'), setHint = () => {
+      const s = suggest(ex.name.trim(), draft.id, draft.date); hint.textContent = s ? `Dernière fois (${fmtDate(s.date)}) : ${s.text} → ${s.goal}` : '';
+    }; setHint();
+    const nameIn = h('input', { list: 'exlist', placeholder: 'Exercice', value: ex.name, size: 22, style: 'font-weight:600', oninput: e => { ex.name = e.target.value; setHint(); updThumb(); } });
+    let thumbId = null;
+    const thumb = h('img', { title: 'Agrandir', style: 'width:48px;height:48px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:6px;display:none;cursor:zoom-in', onclick: () => { if (thumbId) openPhoto(thumbId); } });
+    const updThumb = () => { thumbId = exCfg(ex.name.trim()).photo_id || null; if (thumbId) { thumb.src = photoSrc({ id: thumbId }); thumb.style.display = ''; } else thumb.style.display = 'none'; };
+    updThumb();
+    const box = h('div', { class: 'card' }, h('div', {}, thumb, nameIn, ' ',
+      btn('↑', () => { if (i) { [draft.exercises[i - 1], draft.exercises[i]] = [draft.exercises[i], draft.exercises[i - 1]]; renderForm(host); } }),
+      btn('↓', () => { if (i < draft.exercises.length - 1) { [draft.exercises[i + 1], draft.exercises[i]] = [draft.exercises[i], draft.exercises[i + 1]]; renderForm(host); } }),
+      h('button', { type: 'button', class: 'red', title: 'Supprimer l’exercice', onclick: () => { draft.exercises.splice(i, 1); renderForm(host); } }, '✕')), h('div', {}, hint));
+    if (ex.setup === undefined) ex.setup = exCfg(ex.name.trim()).setup || '';
+    const setupIn = h('textarea', { placeholder: 'Réglage / description (niveau poulie, siège, repères…)', rows: 2, style: 'width:100%;margin:6px 0;resize:vertical;font:inherit', oninput: e => { ex.setup = e.target.value; ex.touched = true; } });
+    setupIn.value = ex.setup;
+    box.append(setupIn);
+    nameIn.addEventListener('input', () => { if (!ex.touched) { ex.setup = exCfg(ex.name.trim()).setup || ''; setupIn.value = ex.setup; } });
+    const prev = (() => { let last = null; for (const x of S.workouts) { if (x.id === draft.id || x.date > draft.date) continue; if (x.sets.some(t => t.exercise === ex.name.trim())) last = x; } return last ? last.sets.filter(t => t.exercise === ex.name.trim()) : []; })();
+    const up = h('div', { class: 'banner good', style: 'display:none;margin:8px 0' });
+    const ready = () => { const sv = ex.sets.filter(t => t.weight !== '' && t.reps !== ''); if (!sv.length || !ex.sets.every(t => t.done)) return null; const c = exCfg(ex.name.trim()), top = Math.max(...sv.map(t => parseFloat(t.weight))); return sv.every(t => parseFloat(t.reps) >= c.rep_max) && top > 0 ? { c, top } : null; };
+    let built = false;
+    const chk = () => { const r = ready(); if (r) { up.style.display = ''; up.textContent = `🎉 Objectif atteint : ${r.c.rep_max} reps sur ${ex.sets.length} séries. À la prochaine séance, passe à ${fmt(r.top + r.c.increment, 2)} kg (+${fmt(r.c.increment, 2)} kg).`; if (built && !ex.reached) ding(), toast(`🎉 ${ex.name.trim()} : prochaine fois ${fmt(r.top + r.c.increment, 2)} kg !`); } else up.style.display = 'none'; ex.reached = !!r; };
+    const tb = h('table', { class: 'sets' }, h('thead', {}, h('tr', {}, ['Série', 'Précédent', 'Kg', 'Reps', '✓', ''].map(x => h('th', {}, x)))));
+    const body = h('tbody'); tb.append(body);
+    ex.sets.forEach((s, j) => {
+      const p0 = prev[j], q = (s.tw != null || s.tr != null) ? { weight: s.tw ?? (p0 ? p0.weight : ''), reps: s.tr ?? (p0 ? p0.reps : '') } : p0, tr = h('tr'), ck = h('button', { type: 'button', title: 'Valider la série' }, '✓');
+      const paint = () => { tr.className = s.done ? 'done' : ''; ck.className = s.done ? 'green' : ''; upd(); chk(); };
+      const wIn = h('input', { type: 'number', step: '0.25', min: 0, placeholder: q ? String(q.weight) : '', value: s.weight, style: 'width:4.8em', oninput: e => { s.weight = e.target.value; s.done = s.weight !== '' && s.reps !== ''; paint(); } }),
+        rIn = h('input', { type: 'number', step: 1, min: 1, placeholder: q ? String(q.reps) : '', value: s.reps, style: 'width:3.8em', oninput: e => { s.reps = e.target.value; s.done = s.weight !== '' && s.reps !== ''; paint(); } });
+      ck.onclick = () => { if (!s.done) { if (s.weight === '' && q) s.weight = q.weight; if (s.reps === '' && q) s.reps = q.reps; wIn.value = s.weight; rIn.value = s.reps; s.done = s.weight !== '' && s.reps !== ''; } else s.done = false; paint(); };
+      tr.append(h('td', {}, String(j + 1)), h('td', {}, h('small', {}, p0 ? `${p0.weight} × ${p0.reps}` : '–')), h('td', {}, wIn), h('td', {}, rIn), h('td', {}, ck),
+        h('td', {}, btn('x', () => { ex.sets.splice(j, 1); renderForm(host); })));
+      body.append(tr); paint();
+    });
+    built = true; chk();
+    box.append(up, tb, h('button', { type: 'button', style: 'width:100%;margin-top:6px', onclick: () => { ex.sets.push({ weight: '', reps: '', done: false }); renderForm(host); } }, '+ Ajouter une série'));
+    host.append(box);
+  });
+  host.append(h('p', {}, btn('+ exercice', () => { draft.exercises.push({ name: '', sets: [{ weight: '', reps: '', done: false }] }); renderForm(host); })));
+  host.append(h('p', {}, h('button', { type: 'button', class: 'dark', style: 'padding:12px 22px;font-weight:600', onclick: () => {
+      const sets = [];
+      for (const ex of draft.exercises) for (const s of ex.sets) if (s.done) sets.push({ exercise: ex.name.trim(), weight: s.weight === '' ? 0 : s.weight, reps: s.reps });
+      if (!draft.name.trim()) return msg('Donne un nom à la séance');
+      act(async () => { if (D.settings.get('hideprog:' + draft.name.trim())) await delDoc('settings', 'hideprog:' + draft.name.trim()); await api('POST', '/api/workouts', { id: draft.id, date: draft.date, name: draft.name.trim(), notes: draft.notes, duration_min: draft.duration, sets });
+        for (const ex of draft.exercises) { const n = ex.name.trim(), e = D.exercises.get(n); if (!n || ex.setup === undefined || (ex.setup || '') === ((e && !e.deleted && e.data.setup) || '')) continue;
+          const base = e && !e.deleted ? { ...e.data } : { rep_min: 6, rep_max: 12, increment: 2.5 }; if (ex.setup.trim()) base.setup = ex.setup.trim().slice(0, 500); else delete base.setup; await putDoc('exercises', n, base); }
+        draft = null; }, draft.id ? 'Modifications enregistrées' : 'Séance enregistrée');
+    } }, draft.id ? 'Enregistrer les modifications' : 'Enregistrer la séance'), ' ',
+    btn('Annuler (ne rien enregistrer)', () => { draft = null; render(); scrollTo(0, 0); })));
+}
+
+/* ---------- Progression ---------- */
+let selEx = null;
+
+/* ---------- Séries par muscle ---------- */
+const MUSCLES = ['Pectoraux', 'Dos', 'Épaules', 'Biceps', 'Triceps', 'Abdos', 'Quadriceps', 'Ischios', 'Fessiers', 'Mollets'];
+const guessMuscle = n => {
+  const t = n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const T = (...r) => r.some(x => x.test(t));
+  if (T(/leg curl|ischio|hamstring|roumain|rdl|souleve.*terre|curl.*(jambe|allonge|assis)/)) return 'Ischios';
+  if (T(/leg ext|jambe|squat|presse|leg press|fente|lunge|hack|quadri|sissy/)) return 'Quadriceps';
+  if (T(/hip thrust|glute|fessier|abduct/)) return 'Fessiers';
+  if (T(/calf|mollet/)) return 'Mollets';
+  if (T(/crunch|abdo|gainage|plank|releve.*jambe|ab wheel|roue/)) return 'Abdos';
+  if (T(/triceps|pushdown|push down|skull|kickback|barre front|extension.*(poulie|corde|nuque)|dips? (banc|machine)/)) return 'Triceps';
+  if (T(/biceps|curl|marteau|hammer|pupitre|preacher/)) return 'Biceps';
+  if (T(/shoulder|epaule|militaire|ohp|overhead|laterale?s?|lateral|face pull|oiseau|arnold|rear delt/)) return 'Épaules';
+  if (T(/row|rowing|tirage|pull|traction|lat\b|dos|shrug|pulldown|pull-over|pullover/)) return 'Dos';
+  if (T(/bench|couche|chest|pec|fly|ecarte|butterfly|pompe|push.?up|dips?|incline/)) return 'Pectoraux';
+  return null;
+};
+const muscleOf = n => { const d = D.settings.get('muscle:' + n); return d && !d.deleted && d.data.g ? d.data.g : guessMuscle(n); };
+function viewMuscles() {
+  const hid = hiddenProgs(), progs = [];
+  for (const x of S.workouts) if (!progs.includes(x.name)) progs.push(x.name);
+  for (const r of S.routines) if (!progs.includes(r.name)) progs.push(r.name);
+  const cnt = Object.fromEntries(MUSCLES.map(m => [m, 0])), other = {}, perProg = [];
+  for (const n of progs.filter(n => !hid.has(n))) {
+    const r = routineOf(n), last = S.workouts.filter(x => x.name === n).pop();
+    const exs = r ? r.exercises.map(e => [e.name, e.sets.length]) : last ? groupSets(last.sets).map(([e, ss]) => [e, ss.length]) : [];
+    let c = 0; for (const [e, k] of exs) { c += k; const m = muscleOf(e); if (m) cnt[m] += k; else other[e] = (other[e] || 0) + k; }
+    if (c) perProg.push(`${n} : ${c}`);
+  }
+  const col = m => cnt[m] ? `fill:var(--accent);fill-opacity:${(.25 + .75 * Math.min(cnt[m], 16) / 16).toFixed(2)}` : 'fill:var(--line)';
+  const R = (m, tag, a) => `<${tag} ${a} style="${col(m)}"/>`, N = (tag, a) => `<${tag} ${a} style="fill:var(--line)"/>`;
+  const front = `<svg viewBox="0 0 100 195" class="body">${N('circle', 'cx="50" cy="14" r="9"')}${N('rect', 'x="45" y="22" width="10" height="8" rx="3"')}${N('rect', 'x="30" y="30" width="40" height="62" rx="9"')}
+    ${R('Épaules', 'ellipse', 'cx="26" cy="38" rx="9" ry="8"')}${R('Épaules', 'ellipse', 'cx="74" cy="38" rx="9" ry="8"')}
+    ${R('Pectoraux', 'ellipse', 'cx="41" cy="47" rx="11" ry="9"')}${R('Pectoraux', 'ellipse', 'cx="59" cy="47" rx="11" ry="9"')}
+    ${R('Abdos', 'rect', 'x="42" y="58" width="16" height="30" rx="5"')}
+    ${R('Biceps', 'ellipse', 'cx="19" cy="58" rx="6" ry="13"')}${R('Biceps', 'ellipse', 'cx="81" cy="58" rx="6" ry="13"')}
+    ${N('ellipse', 'cx="15" cy="88" rx="5" ry="13"')}${N('ellipse', 'cx="85" cy="88" rx="5" ry="13"')}
+    ${R('Quadriceps', 'ellipse', 'cx="40" cy="122" rx="10" ry="24"')}${R('Quadriceps', 'ellipse', 'cx="60" cy="122" rx="10" ry="24"')}
+    ${N('ellipse', 'cx="39" cy="168" rx="6" ry="17"')}${N('ellipse', 'cx="61" cy="168" rx="6" ry="17"')}</svg>`;
+  const back = `<svg viewBox="0 0 100 195" class="body">${N('circle', 'cx="50" cy="14" r="9"')}${N('rect', 'x="45" y="22" width="10" height="8" rx="3"')}${N('rect', 'x="30" y="30" width="40" height="62" rx="9"')}
+    ${R('Dos', 'rect', 'x="35" y="32" width="30" height="34" rx="9"')}${R('Dos', 'rect', 'x="38" y="66" width="24" height="20" rx="6"')}
+    ${R('Épaules', 'ellipse', 'cx="26" cy="38" rx="9" ry="8"')}${R('Épaules', 'ellipse', 'cx="74" cy="38" rx="9" ry="8"')}
+    ${R('Triceps', 'ellipse', 'cx="19" cy="58" rx="6" ry="13"')}${R('Triceps', 'ellipse', 'cx="81" cy="58" rx="6" ry="13"')}
+    ${N('ellipse', 'cx="15" cy="88" rx="5" ry="13"')}${N('ellipse', 'cx="85" cy="88" rx="5" ry="13"')}
+    ${R('Fessiers', 'ellipse', 'cx="42" cy="98" rx="9" ry="9"')}${R('Fessiers', 'ellipse', 'cx="58" cy="98" rx="9" ry="9"')}
+    ${R('Ischios', 'ellipse', 'cx="40" cy="130" rx="9" ry="19"')}${R('Ischios', 'ellipse', 'cx="60" cy="130" rx="9" ry="19"')}
+    ${R('Mollets', 'ellipse', 'cx="39" cy="169" rx="6" ry="17"')}${R('Mollets', 'ellipse', 'cx="61" cy="169" rx="6" ry="17"')}</svg>`;
+  const tot = sum(MUSCLES.map(m => cnt[m])) + sum(Object.values(other));
+  const names = [...new Set([...S.workouts.flatMap(x => x.sets.map(t => t.exercise)), ...S.routines.flatMap(r => r.exercises.map(e => e.name))])].filter(Boolean).sort(byName);
+  const box = h('div', { class: 'card' }, h('b', {}, 'Séries par muscle sur l’ensemble de tes programmes'),
+    h('p', { style: 'margin:4px 0;color:var(--muted)' }, `${tot} séries au total · ${perProg.join(' · ') || 'aucun programme'}`));
+  const fig = h('div', { class: 'figs' }); fig.innerHTML = `<div>${front}<small>Face</small></div><div>${back}<small>Dos</small></div>`; box.append(fig);
+  MUSCLES.forEach(m => box.append(h('div', { class: 'mrow' }, h('span', {}, m), h('span', { class: 'mbar' }, h('i', { style: `width:${Math.min(100, cnt[m] * 100 / 20)}%` })), h('b', {}, cnt[m] >= 10 ? cnt[m] + ' ✓' : String(cnt[m])))));
+  box.append(h('small', { style: 'color:var(--muted);display:block;margin-top:8px' }, 'Compté d’après les séries prévues dans chaque programme (pas d’après ce que tu as fait). ✓ = 10 séries ou plus (repère courant : 10 à 20 par muscle). Chaque série compte pour le muscle principal de l’exercice.'));
+  if (Object.keys(other).length) box.append(h('p', {}, h('small', {}, 'Non classés : ' + Object.entries(other).map(([k, v]) => `${k} (${v})`).join(', ') + ' — choisis leur muscle ci-dessous.')));
+  const det = h('details', { style: 'margin-top:8px' }, h('summary', {}, 'Muscle de chaque exercice'));
+  names.forEach(n => { const sel = h('select', { onchange: e => act(() => putDoc('settings', 'muscle:' + n, { g: e.target.value }), 'Enregistré') }, h('option', { value: '' }, '— non classé —'), MUSCLES.map(m => h('option', { value: m }, m)));
+    sel.value = muscleOf(n) || ''; det.append(h('div', { class: 'mrow' }, h('span', {}, n), sel)); });
+  box.append(det);
+  return box;
+}
+function viewProgress() {
+  const w = h('div', {}, h('h2', {}, 'Progression'));
+  w.append(viewMuscles());
+  const hid = new Map(live('settings').filter(d => d.key.startsWith('hideex:')).map(d => [d.key.slice(7), d.data.d]));
+  const names = [...new Set(S.workouts.flatMap(x => x.sets.map(s => s.exercise)))].filter(n => !hid.has(n) || S.workouts.some(x => x.date > hid.get(n) && x.sets.some(t => t.exercise === n))).sort(byName);
+  if (!names.length) { w.append(h('p', {}, 'Enregistre des séances pour voir ta progression.')); return w; }
+  if (!names.includes(selEx)) selEx = names[0];
+  w.append(h('table', { border: 1, cellpadding: 3 }, h('thead', {}, h('tr', {}, ['Exercice', 'Séances', 'Dernière', '1RM estimé max', 'Prochain objectif'].map(x => h('th', {}, x)))),
+    h('tbody', {}, names.map(n => { const ss = sessionsOf(n), l = ss[ss.length - 1], sg = suggest(n, -1, '9999-12-31');
+      return h('tr', {}, h('td', {}, h('a', { href: '#progress', onclick: e => { e.preventDefault(); selEx = n; render(); } }, n)), h('td', {}, ss.length), h('td', {}, `${fmtDate(l.date)} : ${sets2txt(l.sets)}`), h('td', {}, fmt(Math.max(...ss.map(s => s.est)), 1) + ' kg'), h('td', {}, sg ? sg.goal : '')); }))));
+  const ss = sessionsOf(selEx), cfg = exCfg(selEx);
+  w.append(h('h3', {}, selEx));
+  const rmin = h('input', { type: 'number', min: 1, value: cfg.rep_min, style: 'width:4em' }), rmax = h('input', { type: 'number', min: 1, value: cfg.rep_max, style: 'width:4em' }), inc = h('input', { type: 'number', step: '0.25', min: '0.25', value: cfg.increment, style: 'width:5em' });
+  w.append(h('p', {}, 'Fourchette de reps ', rmin, ' à ', rmax, ' · incrément (kg) ', inc, ' ',
+    btn('Enregistrer', () => act(() => api('POST', '/api/exercises', { name: selEx, rep_min: rmin.value, rep_max: rmax.value, increment: inc.value }), 'Enregistré')), ' ',
+    del('Retirer cet exercice de la Progression ? (tes séances passées restent dans l’historique ; il réapparaît si tu le refais)', () => act(async () => { await putDoc('settings', 'hideex:' + selEx, { d: today() }); selEx = null; }, 'Exercice retiré')), ' ',
+    btn('Renommer', () => { const nn = prompt('Nouveau nom (fusionne si le nom existe déjà) :', selEx); if (nn && nn.trim() && nn.trim() !== selEx) { const old = selEx; selEx = nn.trim(); act(() => api('POST', '/api/exercises/rename', { old, new: nn.trim() }), 'Renommé'); } })));
+  w.append(h('table', { border: 1, cellpadding: 3 }, h('thead', {}, h('tr', {}, ['Date', 'Séance', 'Séries', '1RM estimé', 'Volume', ''].map(x => h('th', {}, x)))),
+    h('tbody', {}, ss.slice().reverse().map(s => h('tr', {}, h('td', {}, fmtDate(s.date)), h('td', {}, s.name), h('td', {}, sets2txt(s.sets)), h('td', {}, fmt(s.est, 1)), h('td', {}, fmt(s.vol, 0)), h('td', {}, s.pr ? 'record' : ''))))));
+  return w;
+}
+
+/* ---------- Photos ---------- */
+const POSES = { face: 'Face', profil: 'Profil', dos: 'Dos', autre: 'Autre' };
+let photoPose = 'face', refId = null;
+async function prepImage(file) {
+  try {
+    const bmp = await createImageBitmap(file), sc = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(), 'image/jpeg', 0.9));
+  } catch (e) { return file; }
+}
+function viewPhotos() {
+  const w = h('div', {}, h('h2', {}, 'Photos'));
+  const files = h('input', { type: 'file', accept: 'image/*', multiple: true }), d = h('input', { type: 'date', value: today() });
+  const pose = h('select', { value: photoPose }, Object.entries(POSES).map(([k, v]) => h('option', { value: k }, v))), noteIn = h('input', { placeholder: 'description / origine (facultatif)', size: 26 });
+  w.append(h('p', {}, 'Ajouter : ', files, ' date ', d, ' pose ', pose, ' ', noteIn, ' ', btn('Ajouter', async () => {
+    if (!files.files.length) return msg('Choisis un fichier');
+    try {
+      for (const f of files.files) await api('POST', '/api/photos', await prepImage(f), { 'X-Date': d.value, 'X-Pose': pose.value, 'X-Note': encodeURIComponent(noteIn.value.trim()) });
+      photoPose = pose.value; await loadAll(); render(); scheduleSync(); msg('Photos ajoutées');
+    } catch (e) { msg(e.message); }
+  })));
+  const info = p => { const w = S.weights.find(r => r.date === p.date); return `${fmtDate(p.date)}${w ? ' — ' + fmt(w.kg, 1) + ' kg' : ''}`; };
+  const byId = id => S.photos.find(x => x.id === id), allP = S.photos.filter(x => x.pose !== 'exercise');
+  const lbl = x => `${fmtDate(x.date)} — ${POSES[x.pose]}${x.note ? ' — ' + x.note : ''}`;
+  const sel = v => h('select', { style: 'max-width:100%' }, allP.slice().reverse().map(x => h('option', { value: x.id }, lbl(x))));
+  const selA = sel(), selB = sel(); if (allP.length) { const same = allP.filter(x => x.pose === photoPose); if (same.length > 1) { selA.value = same[0].id; selB.value = same[same.length - 1].id; } else if (allP.length > 1) { selA.value = allP[0].id; selB.value = allP[allP.length - 1].id; } }
+  const preview = () => h('img', { style: 'width:120px;height:160px;object-fit:contain;background:#fff;border:1px solid #ddd;border-radius:6px;vertical-align:middle;margin-left:8px;cursor:zoom-in' });
+  const prevA = preview(), prevB = preview();
+  const refreshPrev = (img, selx) => { const q = byId(selx.value); if (q) { img.src = photoSrc(q); img.style.display = ''; img.onclick = () => openBox([q], 0); } else img.style.display = 'none'; };
+  selA.onchange = () => refreshPrev(prevA, selA); selB.onchange = () => refreshPrev(prevB, selB);
+  w.append(h('h3', {}, 'Mes paires'));
+  if (allP.length < 2) w.append(h('p', {}, h('small', {}, 'Ajoute au moins deux photos pour les lier en paire.')));
+  else {
+    w.append(h('p', {}, h('small', {}, 'Lie deux photos pour les voir côte à côte, une paire par ligne :'), h('br'),
+      selA, prevA, h('br'), '↔ ', h('br'), selB, prevB, h('br'),
+      btn('+ Créer la paire', () => { if (selA.value === selB.value) return msg('Choisis deux photos différentes'); act(() => api('POST', '/api/pairs', { a: selA.value, b: selB.value }), 'Paire créée'); })));
+    refreshPrev(prevA, selA); refreshPrev(prevB, selB);
+  }
+  const cell = (x, pr) => h('td', { width: '50%', valign: 'top' }, h('p', { style: 'text-align:center;margin:4px 0' }, h('b', {}, info(x)), ' ', h('small', {}, POSES[x.pose]), x.note ? [h('br'), h('small', {}, x.note)] : ''),
+    h('img', { src: photoSrc(x), title: 'Agrandir', onclick: () => openBox(pr, pr.indexOf(x)), style: 'width:100%;aspect-ratio:3/4;object-fit:contain;background:#fff;cursor:zoom-in' }));
+  const prs = S.pairs.map(q => ({ ...q, pa: byId(q.a), pb: byId(q.b) })).filter(q => q.pa && q.pb).sort((x, y) => (y.pa.date > y.pb.date ? y.pa.date : y.pb.date).localeCompare(x.pa.date > x.pb.date ? x.pa.date : x.pb.date) || (y.created - x.created));
+  prs.forEach(q => w.append(h('div', { class: 'card' }, h('table', { width: '100%', class: 'cols' }, h('tr', {}, cell(q.pa, [q.pa, q.pb]), cell(q.pb, [q.pa, q.pb]))),
+    h('p', { style: 'text-align:center;margin:6px 0 0' }, btn('⇄ inverser', () => act(() => api('POST', '/api/pairs', { id: q.id, a: q.b, b: q.a }))), ' ', del('Supprimer cette paire ? Les photos restent dans l’appli.', () => act(() => api('DELETE', '/api/pairs/' + q.id)))))));
+  if (!prs.length && allP.length >= 2) w.append(h('p', {}, 'Aucune paire pour l’instant.'));
+  const openBox = (arr, start) => {
+    if (arr.length === 2) return openPair(arr[0], arr[1]);
+    let i = start, x0 = null;
+    const ov = h('div', { style: 'position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:50;display:flex;flex-direction:column;color:#eee' });
+    const img = h('img', { style: 'flex:1;min-height:0;width:100%;object-fit:contain;background:#000;border-radius:0' });
+    const bar = h('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding:8px 12px' });
+    const count = h('span'), line = h('div', { style: 'font-weight:600' }), note = h('input', { size: 30, style: 'max-width:90%;margin-top:6px;text-align:center', placeholder: 'ajouter une description / origine' });
+    const nb = (t, side) => h('button', { type: 'button', style: `position:absolute;top:45%;${side}:6px;background:rgba(0,0,0,.55);color:#fff;border:0;font-size:30px;padding:6px 14px`, onclick: e => { e.stopPropagation(); go(t); } }, t < 0 ? '‹' : '›');
+    const close = () => { document.removeEventListener('keydown', key); ov.remove(); };
+    const go = t => { i = (i + t + arr.length) % arr.length; show(); };
+    const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); };
+    const show = () => { const q = arr[i]; img.src = photoSrc(q); count.textContent = `${i + 1} / ${arr.length}`; line.textContent = info(q) + ' — ' + POSES[q.pose]; note.value = q.note || ''; };
+    note.onchange = async () => { const q = arr[i], v = note.value.trim().slice(0, 300); try { await putDoc('photos', q.id, { date: q.date, pose: q.pose, note: v }); q.note = v; scheduleSync(); } catch (e) { msg(e.message); } };
+    ov.addEventListener('touchstart', e => { x0 = e.touches.length === 1 && e.target === img ? e.touches[0].clientX : null; }, { passive: true });
+    ov.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60 && (window.visualViewport ? window.visualViewport.scale <= 1.05 : true)) go(dx < 0 ? 1 : -1); });
+    bar.append(count, h('button', { type: 'button', style: 'background:rgba(255,255,255,.15);color:#fff;border:0;font-size:20px;padding:4px 14px', onclick: close }, '✕'));
+    ov.append(bar, img, ...(arr.length > 1 ? [nb(-1, 'left'), nb(1, 'right')] : []), h('div', { style: 'padding:10px 14px 18px;text-align:center' }, line, note));
+    document.addEventListener('keydown', key); document.body.append(ov); show();
+  };
+  const openPair = (pa, pb) => {
+    const [oldP, newP] = pa.date <= pb.date ? [pa, pb] : [pb, pa];
+    const ov = h('div', { style: 'position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:50;display:flex;flex-direction:column;color:#eee' });
+    const close = () => { document.removeEventListener('keydown', key); ov.remove(); };
+    const key = e => { if (e.key === 'Escape') close(); };
+    const side = q => h('div', { style: 'flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;min-height:0' },
+      h('p', { style: 'text-align:center;margin:6px 0 2px;font-weight:600' }, info(q)),
+      h('small', {}, POSES[q.pose]),
+      h('img', { src: photoSrc(q), style: 'flex:1;min-height:0;width:100%;object-fit:contain;background:#000' }));
+    const bar = h('div', { style: 'display:flex;justify-content:flex-end;align-items:center;padding:8px 12px' },
+      h('button', { type: 'button', style: 'background:rgba(255,255,255,.15);color:#fff;border:0;font-size:20px;padding:4px 14px', onclick: close }, '✕'));
+    ov.append(bar, h('div', { style: 'flex:1;min-height:0;display:flex;gap:2px' }, side(oldP), side(newP)));
+    document.addEventListener('keydown', key); document.body.append(ov);
+  };
+  return w;
+}
+
+/* ---------- Mensurations ---------- */
+function viewMeasures() {
+  const w = h('div', {}, h('h2', {}, 'Mensurations'));
+  const names = [...new Set(['Tour de taille', 'Hanches', 'Poitrine', 'Épaules', 'Bras', 'Cuisse', ...S.measures.map(m => m.name)])];
+  const d = h('input', { type: 'date', value: today(), required: true }), n = h('input', { list: 'mlist', value: 'Tour de taille', required: true }), v = h('input', { type: 'text', inputmode: 'decimal', size: 6, required: true });
+  w.append(h('datalist', { id: 'mlist' }, names.map(x => h('option', { value: x }))),
+    h('form', { onsubmit: e => { e.preventDefault(); act(() => api('POST', '/api/measures', { date: d.value, name: n.value, cm: v.value }), 'Enregistré'); } }, 'Date ', d, ' Mesure ', n, ' cm ', v, ' ', h('button', {}, 'Ajouter')));
+  w.append(h('table', { border: 1, cellpadding: 3 }, h('thead', {}, h('tr', {}, ['Date', 'Mesure', 'cm', ''].map(x => h('th', {}, x)))),
+    h('tbody', {}, S.measures.slice().reverse().map(m => h('tr', {}, h('td', {}, fmtDate(m.date)), h('td', {}, m.name), h('td', {}, fmt(m.cm, 1)), h('td', {}, del('Supprimer ?', () => act(() => api('DELETE', '/api/measures/' + m.id)))))))));
+  return w;
+}
+
+/* ---------- Synchro ---------- */
+function viewSync() {
+  const w = h('div', {}, h('h2', {}, 'Synchronisation PC ↔ téléphone'));
+  const lab = { ok: 'synchronisé', sync: 'en cours', offline: 'hors ligne (PC injoignable) : les données restent sur cet appareil et partiront au prochain contact', auth: 'code d’appairage manquant ou faux', init: '' }[SYNC.status];
+  w.append(h('p', {}, `État : ${lab} · ${pendingCount()} élément(s) en attente` + (META.lastSync ? ` · dernière synchro ${new Date(META.lastSync).toLocaleString('fr-FR')}` : '')),
+    h('p', {}, btn('Synchroniser maintenant', async () => { await syncNow(); render(); })));
+  const tok = h('input', { value: META.token, placeholder: 'abcd-efgh', size: 10 });
+  w.append(h('p', {}, 'Code d’appairage (à saisir sur le téléphone) : ', tok, ' ', btn('Enregistrer', async () => { META.token = tok.value.trim(); await saveMeta(); msg('Code enregistré'); syncNow(); })));
+  const info = h('div'); w.append(info);
+  fetch('/api/info', { headers: hdr() }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) return;
+    const base = `https://${j.hosts[1]}:${j.https_port}`;
+    info.append(h('h3', {}, 'Ce PC'), h('p', {}, 'Code d’appairage : ', h('b', {}, j.code)),
+      j.https_port ? h('div', {}, h('p', {}, 'Adresses pour le téléphone : ' + [...j.hosts, ...j.ips].map(x => `https://${x}:${j.https_port}`).join('  ou  ')),
+        h('p', {}, 'Première configuration (iPhone) :'), h('ol', {},
+          h('li', {}, `Safari sur ${base}/ca.pem → accepter l’avertissement → autoriser le téléchargement du profil.`),
+          h('li', {}, 'Réglages → Profil téléchargé → Installer.'),
+          h('li', {}, 'Réglages → Général → Informations → Réglages des certificats → activer FitTrack Local CA.'),
+          h('li', {}, `Ouvrir ${base} → Partager → Sur l’écran d’accueil. Ouvrir l’icône, puis saisir le code ci-dessus dans Synchro.`),
+          h('li', {}, `Si ${j.hosts[1]} ne répond pas : sudo apt install avahi-daemon (ou utiliser l’adresse IP).`))) : h('p', {}, 'Accès téléphone désactivé.'));
+  }).catch(() => { });
+  const imp = h('input', { type: 'file', accept: 'application/json', style: 'display:none', onchange: async e => {
+    try {
+      const j = JSON.parse(await e.target.files[0].text()), ws = [];
+      for (const x of j.docs || []) {
+        if (!D[x.kind] || typeof x.key !== 'string') continue;
+        const cur = D[x.kind].get(x.key);
+        if (!cur || x.updated > cur.updated) { const dd = { kind: x.kind, key: x.key, data: x.data, updated: x.updated, deleted: x.deleted ? 1 : 0, dirty: 1 }; D[x.kind].set(x.key, dd); ws.push(dd); }
+      }
+      await idb.putMany('docs', ws); await loadAll(); render(); scheduleSync(); msg(`${ws.length} éléments importés`);
+    } catch (err) { msg('Fichier invalide'); }
+  } });
+  w.append(h('h3', {}, 'Sauvegarde manuelle'), h('p', {}, btn('Exporter (JSON)', () => {
+    const out = { version: 2, docs: KINDS.flatMap(k => [...D[k].values()].map(({ kind, key, data, updated, deleted }) => ({ kind, key, data, updated, deleted }))) };
+    const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' })), download: `fittrack-${today()}.json` });
+    document.body.append(a); a.click(); a.remove();
+  }), ' ', btn('Importer (JSON)', () => imp.click()), imp));
+  return w;
+}
+
+(() => { const b = document.getElementById('theme'), dk = () => document.documentElement.classList.contains('dark'),
+  lab = () => { b.textContent = dk() ? '☀ Mode clair' : '☾ Mode sombre'; };
+  b.onclick = () => { document.documentElement.classList.toggle('dark'); try { localStorage.setItem('ft-theme', dk() ? 'dark' : 'light'); } catch (e) {} lab(); }; lab(); })();
+initApp().catch(e => { document.getElementById('app').textContent = 'Erreur de chargement : ' + e.message; });
+
+</script>
+</body>
+</html>
