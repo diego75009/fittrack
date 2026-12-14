@@ -10,8 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="FitTrack">
 <meta name="theme-color" content="#050505">
 <style>
-:root{--canvas:#f2f2ee;--sheet:#fff;--soft:#ebebe6;--ink:#0b0b0c;--muted:#6b6b70;--line:#dcdcd6;--accent:#4d7c00;--accent-ink:#fff;--accent-soft:#e6f2cf;--good:#2f8a3a;--good-soft:#e1f3e3;--bad:#e0451f;--bad-soft:#fde6df}
-html.dark{color-scheme:dark;--canvas:#050505;--sheet:#0f0f10;--soft:#1a1a1c;--ink:#f4f4f0;--muted:#8a8a90;--line:#26262a;--accent:#c6ff3d;--accent-ink:#0a0a0a;--accent-soft:#232b10;--good:#c6ff3d;--good-soft:#1c240b;--bad:#ff5a36;--bad-soft:#2d130c}
+:root{color-scheme:dark;--canvas:#050505;--sheet:#0f0f10;--soft:#1a1a1c;--ink:#f4f4f0;--muted:#8a8a90;--line:#26262a;--accent:#c6ff3d;--accent-ink:#0a0a0a;--accent-soft:#232b10;--good:#c6ff3d;--good-soft:#1c240b;--bad:#ff5a36;--bad-soft:#2d130c}
 *{box-sizing:border-box}
 body{font:15px/1.5 system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--canvas);max-width:680px;margin:0 auto;padding:14px 14px 96px;-webkit-text-size-adjust:100%}
 h1{display:flex;align-items:center;justify-content:space-between;font-size:22px;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-.01em;margin:2px 2px 10px}
@@ -67,7 +66,6 @@ details.menu summary{display:inline-block;cursor:pointer;list-style:none;border-
 details.menu summary::-webkit-details-marker{display:none}
 details.menu[open] summary{background:var(--accent-soft);color:var(--accent)}
 details>summary{cursor:pointer;font-weight:600}
-#theme{font-size:13px;padding:6px 12px;border-radius:999px}
 .hero{padding:2px 0 16px;margin-bottom:6px;border-bottom:1px solid var(--line)}
 .hero-k{font-size:12px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.12em}
 .hero-v{font-size:72px;line-height:1;font-weight:900;font-style:italic;letter-spacing:-.04em;color:var(--accent);font-variant-numeric:tabular-nums;margin:2px 0 6px}
@@ -128,8 +126,7 @@ details.fold[open]>summary::after{transform:rotate(180deg)}
 </style>
 </head>
 <body>
-<script>try{if(localStorage.getItem("ft-theme")!=="light")document.documentElement.classList.add("dark")}catch(e){}</script>
-<h1>FitTrack <button type="button" id="theme"></button></h1>
+<h1>FitTrack</h1>
 <p id="nav"></p>
 <p id="sync" onclick="location.hash='sync'"></p>
 <p id="msg"></p>
@@ -1101,9 +1098,6 @@ function viewSync() {
   return w;
 }
 
-(() => { const b = document.getElementById('theme'), dk = () => document.documentElement.classList.contains('dark'),
-  lab = () => { b.textContent = dk() ? '☀ Mode clair' : '☾ Mode sombre'; };
-  b.onclick = () => { document.documentElement.classList.toggle('dark'); try { localStorage.setItem('ft-theme', dk() ? 'dark' : 'light'); } catch (e) {} lab(); }; lab(); })();
 initApp().catch(e => { document.getElementById('app').textContent = 'Erreur de chargement : ' + e.message; });
 
 </script>
