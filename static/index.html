@@ -121,6 +121,26 @@ details.fold>summary{padding:14px 2px;font-size:13px;font-weight:800;text-transf
 details.fold>summary::-webkit-details-marker{display:none}
 details.fold>summary::after{content:"▾";color:var(--accent);transition:transform .15s}
 details.fold[open]>summary::after{transform:rotate(180deg)}
+.rg-bg{fill:none;stroke:var(--line)}
+.rg-fg{fill:none;stroke-linecap:round;transition:stroke-dashoffset .4s}.rg-fg.good{stroke:var(--accent)}
+.kc{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--soft);border-radius:20px;padding:22px 18px 22px 22px;margin:0 0 12px}
+.kc-v{font-size:58px;font-weight:900;font-style:italic;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.kc-k{font-size:15px;color:var(--muted);margin-top:6px}
+.kc-s{font-size:13px;color:var(--muted);margin-top:8px;font-variant-numeric:tabular-nums}
+.kc-ring{position:relative;flex:none;width:120px;height:120px;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--accent) 25%,transparent))}
+.kc-ring .rg{width:100%;height:100%}
+.kc-ring .ic{position:absolute;inset:0;margin:auto;width:34%;height:34%;stroke:#ff7a3d;fill:color-mix(in srgb,#ff7a3d 30%,transparent);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+button.kc-set{background:none;padding:0;color:var(--accent);font-size:13px;text-transform:none;letter-spacing:0;font-weight:700}
+.st{background:var(--soft);border-radius:20px;padding:18px 18px 8px;margin:0 0 14px;text-align:center}
+.st .kc-k{margin:0 0 10px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.12em}
+.st-row{display:flex;align-items:center;gap:10px}
+input.st-v{flex:1;min-width:0;text-align:center;font-size:46px;font-weight:900;font-style:italic;padding:8px 4px;background:var(--sheet);font-variant-numeric:tabular-nums}
+button.st-b{flex:none;width:58px;height:58px;border-radius:50%;padding:0;font-size:30px;font-weight:500;line-height:1;background:var(--accent);color:var(--accent-ink);box-shadow:0 0 16px color-mix(in srgb,var(--accent) 35%,transparent)}
+.st-x{margin-top:12px;font-size:14px;color:var(--muted)}.st-x b{font-size:18px}
+.tdee{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+details.fold .card{margin:4px 0 12px}
+details.sub>summary{font-weight:700;padding:2px 0}
+details.sub[open]>summary{margin-bottom:10px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 </style>
@@ -546,9 +566,10 @@ const btn = (label, fn) => {
 };
 const del = (q, fn) => btn('supprimer', () => { if (confirm(q)) fn(); });
 
-const VIEWS = { weight: ['Poids', viewWeight], workouts: ['Séances', viewWorkouts], progress: ['Progression', viewProgress], photos: ['Photos', viewPhotos], sync: ['Synchro', viewSync] };
+const VIEWS = { weight: ['Poids', viewWeight], nutrition: ['Nutrition', viewNutrition], workouts: ['Séances', viewWorkouts], progress: ['Progression', viewProgress], photos: ['Photos', viewPhotos], sync: ['Synchro', viewSync] };
 const ICONS = Object.fromEntries(Object.entries({
   weight: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10a4 4 0 0 1 8 0"/><path d="M12 10l1.6-2"/>',
+  nutrition: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7.5c0-1.6 1.5-1.6 1.5-3.2M12.5 7.5c0-1.6 1.5-1.6 1.5-3.2"/>',
   workouts: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
   progress: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   photos: '<rect x="3" y="5.5" width="18" height="14" rx="3"/><circle cx="12" cy="12.5" r="3.6"/><path d="M8.5 5.5l1.2-2h4.6l1.2 2"/>',
@@ -1056,6 +1077,92 @@ function viewPhotos() {
     document.addEventListener('keydown', key); document.body.append(ov);
   };
   return w;
+}
+
+/* ---------- Nutrition ---------- */
+/* Calories de base FIXES (choisies par toi, jamais réadaptées au poids) + bonus/malus selon les pas du jour. */
+const NUTRI_DEF = { base: '', refSteps: 15000, eatPct: 100, sex: 'h', age: '', height: '', sessions: 4, sessionKcal: 250, goalVal: -15 };
+const nutriDoc = () => { const d = D.settings.get('nutri:profile'); return d && !d.deleted ? d.data : null; };
+const nutriProfile = () => ({ ...NUTRI_DEF, ...(nutriDoc() || {}) });
+const lastKg = () => S.weights.length ? S.weights[S.weights.length - 1].kg : null;
+// kcal par pas : ~0,0005 kcal × kg, toujours avec la DERNIÈRE pesée (seule la base reste fixe)
+const kcalPerStep = () => 0.0005 * (lastKg() || 70);
+function stepsToday(p) {
+  const d = D.settings.get('nutri:steps'), ref = num(p.refSteps) || 15000;
+  return d && !d.deleted && d.data.date === today() ? d.data.steps : ref;     // chaque nouveau jour repart de la référence
+}
+const ringSvg = (fr, cls, sw) => { const R = 50 - sw, L = 2 * Math.PI * R;
+  return `<svg class="rg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="${R}" class="rg-bg" stroke-width="${sw}"/>` +
+    (fr > 0 ? `<circle cx="50" cy="50" r="${R}" class="rg-fg ${cls}" stroke-width="${sw}" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - fr)}" transform="rotate(-90 50 50)"/>` : '') + '</svg>'; };
+const FLAME = '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5.8 2.5 2 2.5-1-3 0-6 1-8z"/>';
+
+function viewNutrition() {
+  const p = nutriProfile(), base = num(p.base), ref = num(p.refSteps) || 15000, w = h('div', { class: 'nutri' });
+  let steps = stepsToday(p);
+  const big = h('div', { class: 'kc-ring' }), total = h('div', { class: 'kc-v' }), detail = h('div', { class: 'kc-s' });
+  const stepsIn = h('input', { class: 'st-v', type: 'text', inputmode: 'numeric', value: String(steps) }), extra = h('div', { class: 'st-x' });
+  const paint = () => {
+    const raw = (steps - ref) * kcalPerStep(), pct = Math.max(0, Math.min(100, num(p.eatPct) ?? 100));
+    const bonus = Math.round(raw > 0 ? raw * pct / 100 : raw);   // bonus remangé en partie ; un malus compte en entier
+    total.textContent = base ? fmt(base + bonus, 0) : '–';
+    detail.replaceChildren(base ? `Base ${fmt(base, 0)} ` : 'Définis tes calories de base ',
+      h('b', { class: bonus > 0 ? 'down' : bonus < 0 ? 'up' : '' }, (bonus >= 0 ? '+ ' : '− ') + fmt(Math.abs(bonus), 0)), ' pas');
+    extra.replaceChildren(h('b', { class: bonus > 0 ? 'down' : bonus < 0 ? 'up' : '' }, `${bonus >= 0 ? '+' : '−'}${fmt(Math.abs(bonus), 0)} kcal`),
+      ` par rapport à ${fmt(ref, 0)} pas` + (raw > 0 && pct < 100 ? ` (${pct} % du bonus)` : ''));
+    big.innerHTML = ringSvg(Math.min(1, steps / ref), 'good', 9) + `<svg class="ic" viewBox="0 0 24 24">${FLAME}</svg>`;
+  };
+  let saveT = null;
+  const setSteps = (n, typing) => {
+    steps = Math.max(0, Math.min(100000, Math.round(n) || 0)); if (!typing) stepsIn.value = String(steps); paint();
+    clearTimeout(saveT); saveT = setTimeout(() => putDoc('settings', 'nutri:steps', { date: today(), steps }), 600);
+  };
+  stepsIn.addEventListener('input', () => setSteps(num(stepsIn.value.replace(/\s/g, '')) || 0, true));
+  stepsIn.addEventListener('blur', () => { stepsIn.value = String(steps); FORM_DIRTY = false; });
+  w.append(h('div', { class: 'kc' }, h('div', {}, total, h('div', { class: 'kc-k' }, 'kcal autorisées aujourd’hui'), detail), big));
+  const sb = (t, d) => h('button', { type: 'button', class: 'st-b', onclick: () => setSteps(steps + d) }, t);
+  w.append(h('div', { class: 'st' }, h('div', { class: 'kc-k' }, 'Pas du jour'),
+    h('div', { class: 'st-row' }, sb('−', -1000), stepsIn, sb('+', 1000)), extra,
+    h('p', {}, h('small', {}, `${fmt(kcalPerStep() * 1000, 0)} kcal par tranche de 1 000 pas` + (lastKg() ? ` (à ${fmt(lastKg(), 1)} kg, ta dernière pesée) · ` : ' · ')),
+      h('button', { type: 'button', class: 'kc-set', onclick: () => setSteps(ref) }, `Remettre à ${fmt(ref, 0)}`))));
+  paint();
+  if (!base) w.append(h('div', { class: 'banner' }, 'Indique tes calories de base dans « Mon objectif » juste en dessous.'));
+  w.append(goalFold(p, !base));
+  return w;
+}
+function goalFold(p, open) {
+  const lab = (t, el) => h('label', {}, t, el), inp = (k, a) => h('input', { inputmode: 'decimal', value: p[k] ?? '', ...(a || {}) });
+  const F = { base: inp('base', { placeholder: 'ex : 2200' }), refSteps: inp('refSteps'), eatPct: inp('eatPct', { placeholder: '100' }) };
+  const G = { age: inp('age'), height: inp('height', { placeholder: 'cm' }), sessions: inp('sessions'), sessionKcal: inp('sessionKcal'), goalVal: inp('goalVal') };
+  const sex = h('select', {}, h('option', { value: 'h' }, 'Homme'), h('option', { value: 'f' }, 'Femme')); sex.value = p.sex;
+  const all = () => ({ sex: sex.value, ...Object.fromEntries(Object.entries({ ...F, ...G }).map(([k, el]) => [k, el.value.trim()])) });
+  const save = () => {
+    const d = all();
+    try { vnum(d.base, 'Calories de base', 800, 6000); vnum(d.refSteps, 'Pas de référence', 0, 100000); vnum(d.eatPct, 'Bonus remangé', 0, 100, false); }
+    catch (e) { return msg(e.message); }
+    act(() => putDoc('settings', 'nutri:profile', d), 'Objectif enregistré');
+  };
+  // Calculateur facultatif : propose une base, ne l'applique jamais tout seul
+  const out = h('div');
+  const calc = () => {
+    const d = all(), wkg = lastKg(), age = num(d.age), ht = num(d.height);
+    if (!wkg || !age || !ht) return out.replaceChildren(h('small', {}, 'Remplis ton âge et ta taille (et au moins une pesée).'));
+    const bmr = 10 * wkg + 6.25 * ht - 5 * age + (d.sex === 'f' ? -161 : 5);
+    const tdee = bmr * 1.2 + Math.max(0, (num(d.refSteps) || 0) - 4000) * 0.0005 * wkg + (num(d.sessions) || 0) * (num(d.sessionKcal) || 0) / 7;
+    const sug = Math.round(tdee * (1 + (num(d.goalVal) || 0) / 100) / 10) * 10;
+    out.replaceChildren(h('div', { class: 'tdee' }, h('div', {}, 'Métabolisme de base'), h('span', {}, fmt(Math.round(bmr), 0) + ' kcal')),
+      h('div', { class: 'tdee' }, h('div', {}, h('b', {}, 'Maintenance estimée')), h('b', {}, fmt(Math.round(tdee / 10) * 10, 0) + ' kcal')),
+      h('div', { class: 'tdee' }, h('div', {}, h('b', {}, `Suggestion (${sign(num(d.goalVal) || 0, 0)} %)`)), h('b', { class: 'down' }, fmt(sug, 0) + ' kcal')),
+      h('p', {}, btn('Utiliser comme base', () => { F.base.value = String(sug); F.base.focus(); msg('Base remplie : pense à enregistrer'); })));
+  };
+  return h('details', { class: 'fold', id: 'goal-fold', open }, h('summary', {}, 'Mon objectif'),
+    h('div', { class: 'card' },
+      h('div', { class: 'fields' }, lab('Calories de base', F.base), lab('Pas de référence', F.refSteps), lab('Bonus remangé (%)', F.eatPct)),
+      h('p', {}, h('small', {}, 'Ta base ne change que si tu la modifies toi-même. Les kcal des pas en plus ou en moins suivent ta dernière pesée. « Bonus remangé » : 100 % = tout le bonus des pas en plus ; baisse-le (75, 50) si ta perte ralentit. Les pas en moins comptent toujours en entier.')),
+      h('p', {}, btn('Enregistrer l’objectif', save))),
+    h('details', { class: 'card sub' }, h('summary', {}, 'Calculateur TDEE (facultatif)'),
+      h('div', { class: 'fields' }, lab('Sexe', sex), lab('Âge', G.age), lab('Taille (cm)', G.height)),
+      h('div', { class: 'fields' }, lab('Séances / sem.', G.sessions), lab('kcal / séance', G.sessionKcal), lab('Déficit / surplus %', G.goalVal)),
+      h('p', {}, btn('Calculer', calc)), out));
 }
 
 /* ---------- Synchro ---------- */
