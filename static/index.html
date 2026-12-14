@@ -716,28 +716,6 @@ function routineEditor() {
         btn('supprimer l’exercice', () => { rdraft.exercises.splice(i, 1); draw(); })));
       const nm = x.name.trim(), cfg = exCfg(nm);
       if (nm) {
-        const photoP = h('p', {});
-        if (cfg.photo_id) photoP.append(h('img', { src: photoSrc({ id: cfg.photo_id }), title: 'Agrandir', onclick: () => openPhoto(cfg.photo_id), style: 'width:72px;height:72px;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px;cursor:zoom-in' }));
-        const file = h('input', { type: 'file', accept: 'image/*' });
-        photoP.append(h('label', {}, cfg.photo_id ? 'Changer la photo : ' : 'Ajouter une photo : ', file), ' ',
-          btn('Téléverser', () => {
-            if (!file.files.length) return msg('Choisis un fichier');
-            act(async () => {
-              const blob = await prepImage(file.files[0]), id = uid();
-              await idb.put('blobs', { uid: id, blob, pending: 1 });
-              setBlobURL(id, blob); PENDING.add(id);
-              await putDoc('photos', id, { date: today(), pose: 'exercise', note: '' });
-              const old = cfg.photo_id;
-              await api('POST', '/api/exercises', { name: nm, rep_min: cfg.rep_min, rep_max: cfg.rep_max, increment: cfg.increment, photo_id: id });
-              if (old) await delDoc('photos', old);
-            }, 'Photo enregistrée');
-          }));
-        if (cfg.photo_id) photoP.append(' ', del('Supprimer la photo de cet exercice ?', () => act(async () => {
-          const old = cfg.photo_id;
-          await api('POST', '/api/exercises', { name: nm, rep_min: cfg.rep_min, rep_max: cfg.rep_max, increment: cfg.increment, photo_id: '' });
-          await delDoc('photos', old);
-        }, 'Photo supprimée')));
-        card.append(photoP);
         const setupTxt = h('textarea', { rows: 2, style: 'width:100%;margin:0 0 6px;resize:vertical;font:inherit', placeholder: 'Réglage / description (niveau poulie, siège, repères…)' });
         setupTxt.value = cfg.setup || '';
         card.append(h('p', {}, setupTxt, ' ', btn('Enregistrer la description', () => act(() => api('POST', '/api/exercises', { name: nm, rep_min: cfg.rep_min, rep_max: cfg.rep_max, increment: cfg.increment, setup: setupTxt.value }), 'Enregistré'))));
@@ -820,12 +798,8 @@ function renderForm(host) {
     const hint = h('small'), setHint = () => {
       const s = suggest(ex.name.trim(), draft.id, draft.date); hint.textContent = s ? `Dernière fois (${fmtDate(s.date)}) : ${s.text} → ${s.goal}` : '';
     }; setHint();
-    const nameIn = h('input', { list: 'exlist', placeholder: 'Exercice', value: ex.name, size: 22, style: 'font-weight:600', oninput: e => { ex.name = e.target.value; setHint(); updThumb(); } });
-    let thumbId = null;
-    const thumb = h('img', { title: 'Agrandir', style: 'width:48px;height:48px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:6px;display:none;cursor:zoom-in', onclick: () => { if (thumbId) openPhoto(thumbId); } });
-    const updThumb = () => { thumbId = exCfg(ex.name.trim()).photo_id || null; if (thumbId) { thumb.src = photoSrc({ id: thumbId }); thumb.style.display = ''; } else thumb.style.display = 'none'; };
-    updThumb();
-    const box = h('div', { class: 'card' }, h('div', {}, thumb, nameIn, ' ',
+    const nameIn = h('input', { list: 'exlist', placeholder: 'Exercice', value: ex.name, size: 22, style: 'font-weight:600', oninput: e => { ex.name = e.target.value; setHint(); } });
+    const box = h('div', { class: 'card' }, h('div', {}, nameIn, ' ',
       btn('↑', () => { if (i) { [draft.exercises[i - 1], draft.exercises[i]] = [draft.exercises[i], draft.exercises[i - 1]]; renderForm(host); } }),
       btn('↓', () => { if (i < draft.exercises.length - 1) { [draft.exercises[i + 1], draft.exercises[i]] = [draft.exercises[i], draft.exercises[i + 1]]; renderForm(host); } }),
       h('button', { type: 'button', class: 'red', title: 'Supprimer l’exercice', onclick: () => { draft.exercises.splice(i, 1); renderForm(host); } }, '✕')), h('div', {}, hint));
