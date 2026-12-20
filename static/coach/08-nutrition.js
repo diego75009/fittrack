@@ -160,7 +160,6 @@ function addMeal(d, hour, pick) {
     const per = isRecipe ? item.per : item.per100;
     return h('div', { class: 'nu-it gb ' + (isRecipe ? 'c-gold rec' : colOf(item.key)) },
       h('button', { type: 'button', class: 'nu-it-m', onclick: () => askQty(item, isRecipe) },
-        item.img ? h('img', { class: 'lib-th', src: item.img, alt: '', loading: 'lazy' }) : h('span', { class: 'lib-th' }),
         h('div', { class: 'lib-tx' }, h('b', {}, item.name), h('small', {}, isRecipe ? `${item.portions} portion${item.portions > 1 ? 's' : ''}` : item.brand || '')),
         h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(per.kcal, 0)), h('small', {}, isRecipe ? 'kcal / portion' : 'kcal / 100 g'), macroBar(per))),
       isRecipe ? '' : h('button', { type: 'button', class: 'nu-fav' + (isFav(item) ? ' on' : ''), 'aria-label': 'Favori', onclick: () => toggleFav(item) }, SVG(IC.star)),
