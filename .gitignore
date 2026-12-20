@@ -5,3 +5,6 @@ venv/
 
 # Données personnelles / sensibles (photos, DB, certs, pairing)
 data/
+
+# Dépôts clonés pour les images (react-body-highlighter, free-exercise-db) : seules les images utiles sont copiées dans static/
+video/
