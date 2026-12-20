@@ -842,7 +842,7 @@ function focusView() {
   requestAnimationFrame(() => { const on = strip.querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); });
   // l'exercice
   const mus = typeof muscleOf === 'function' ? muscleOf(ex.name.trim()) : null, cfg = exCfg(ex.name.trim()), sg = suggest(ex.name.trim(), draft.id, draft.date);
-  w.append(exoHero(h('div', { class: 'fo-hero' }, h('div', { class: 'fo-hero-in' }, h('h2', { class: 'fo-name' }, ex.name || 'Exercice'),
+  w.append(exoHero(h('div', { class: 'fo-hero', onclick: ev => { if (!ev.target.closest('button') && ex.name) exoDetail(ex.name.trim()); } }, h('div', { class: 'fo-hero-in' }, h('h2', { class: 'fo-name' }, ex.name || 'Exercice'),
       h('button', { type: 'button', class: 'circ', 'aria-label': 'Options', onclick: () => actions(ex.name || 'Exercice', [
         ['Ajouter une série', () => { const l = ex.sets[ex.sets.length - 1]; ex.sets.push({ weight: l ? l.weight : '', reps: '', done: false }); draft.curSet = ex.sets.length - 1; redraw(); }],
         ['Retirer cette série', () => { if (ex.sets.length > 1) { ex.sets.splice(draft.curSet, 1); draft.curSet = Math.max(0, draft.curSet - 1); redraw(); } }],
@@ -888,6 +888,40 @@ function focusView() {
   };
   paintGo(); w.append(go);
   return w;
+}
+
+/* ====== Fiche détaillée d'un exercice (photos et exécution de free-exercise-db) ====== */
+const TR = { level: { beginner: 'Débutant', intermediate: 'Intermédiaire', expert: 'Avancé' },
+  equip: { barbell: 'Barre', dumbbell: 'Haltères', machine: 'Machine', other: 'Autre', 'body only': 'Poids du corps', cable: 'Poulie', 'e-z curl bar': 'Barre EZ', kettlebells: 'Kettlebell', 'medicine ball': 'Médecine-ball' },
+  force: { push: 'Poussée', pull: 'Tirage', static: 'Statique (gainage)' } };
+function exoDetail(name, onAdd) {
+  const info = exoInfo(name), db = (typeof EXODB !== 'undefined' && EXODB[name]) || {}, cfg = exCfg(name);
+  const poly = info ? info.type === 'p' : db.mech === 'compound';
+  const main = libMuscle(name) || (muscleOf(name) === 'Dos' ? 'Dorsaux' : muscleOf(name)), secs = secOf(name, main, poly).filter(m => m !== main);
+  const ov = overlay('flow exd');
+  const hist = sessionsOf(name), best = hist.length ? hist.reduce((a, b) => b.est > a.est ? b : a) : null, last = hist[hist.length - 1];
+  const bestSet = best ? best.sets.reduce((a, b) => e1rm(b.weight, b.reps) > e1rm(a.weight, a.reps) ? b : a) : null;
+  const im = exoImgs(name), shots = h('div', { class: 'exd-shots' }, im.map((f, k) => h('figure', {}, h('img', { src: '/exo/' + f, alt: '' }), h('figcaption', {}, 'Position ' + (k + 1)))));
+  const rowI = (k, v) => v ? h('div', { class: 'cb-r' }, h('span', {}, k), h('b', {}, v)) : '';
+  ov.append(h('div', { class: 'f-in' },
+    h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Exercice'), onAdd ? circBtn('chev', () => { ov.close(); onAdd(); }, 'Ajouter') : h('span', { class: 'circ-ph' })),
+    exoHero(h('div', { class: 'fo-hero pe-hero' }, h('div', { class: 'pe-hero-in' }, h('h2', { class: 'fo-name' }, name), h('div', { class: 'pe-type' }, poly ? 'Polyarticulaire' : 'Isolation'),
+      info && !info.mine ? h('span', { class: 'badge' }, '★ Recommandé') : info && info.mine ? h('span', { class: 'badge mine' }, 'Mon exo') : '')), name),
+    main ? [h('div', { class: 'fo-k' }, 'Muscles'), h('div', { class: 'mts' }, muscleTile(main, 'main'), ...secs.slice(0, 2).map(m => muscleTile(m, 'sec')))] : '',
+    h('div', { class: 'fo-k' }, 'En bref'),
+    h('div', { class: 'cbox' }, rowI('Type', poly ? 'Polyarticulaire' : 'Isolation'), rowI('Mouvement', TR.force[db.force]), rowI('Matériel', TR.equip[db.equip] || db.equip), rowI('Niveau', TR.level[db.level]),
+      rowI('Répétitions conseillées', `${cfg.rep_min} – ${cfg.rep_max}`), rowI('Repos conseillé', poly ? '3 – 5 min' : '1 min 30 – 2 min'), rowI('Effort', '0 – 2 RIR')),
+    im.length ? [h('div', { class: 'fo-k' }, 'Exécution'), shots] : '',
+    db.steps && db.steps.length ? [h('div', { class: 'fo-k row-k' }, h('span', {}, 'Étapes'), h('small', {}, 'en anglais, free-exercise-db')),
+      h('ol', { class: 'exd-steps' }, db.steps.map(t => h('li', {}, t)))] : h('p', { class: 'note' }, 'Pas de description pour cet exercice.'),
+    cfg.setup ? [h('div', { class: 'fo-k' }, 'Mon réglage'), h('p', { class: 'note' }, cfg.setup)] : '',
+    h('div', { class: 'fo-k' }, 'Mon historique'),
+    hist.length ? h('div', { class: 'cbox' }, rowI('Séances', String(hist.length)), rowI('Dernière fois', `${fmtDate(last.date)} · ${sets2txt(last.sets)}`),
+      rowI('Meilleure série', bestSet ? `${bestSet.reps} × ${fmt(bestSet.weight, 2)} kg` : ''), rowI('1RM estimé', best ? `${fmt(best.est, 1)} kg` : ''))
+      : h('p', { class: 'note' }, 'Tu n’as pas encore fait cet exercice.'),
+    onAdd ? h('div', { class: 'f-foot' }, cta('Ajouter cet exercice', () => { ov.close(); onAdd(); })) : '',
+    db.en ? h('p', { class: 'exd-src' }, `Photos et étapes : free-exercise-db (domaine public), fiche « ${db.en} ».`) : ''));
+  const ok = ov.querySelector('.pg-bar > .circ:last-child'); if (onAdd && ok) ok.replaceChildren(SVG('<path d="M12 5v14M5 12h14"/>'));
 }
 
 /* ====== Bibliothèque d'exercices par muscle ====== */
@@ -958,11 +992,12 @@ function libraryUI(host, pick) {
       if (st.m === 'Mes exos' && !xs.length) out.append(h('p', { class: 'note' }, 'Tu n’as pas encore d’exercice à toi. Crée ceux qui manquent à la bibliothèque.'));
       groups.forEach(([g, es]) => { if (!es.length) return; out.append(h('h4', { class: 'p-h' }, g));
         es.forEach(e => { const on = st.sel.has(e.name);
+          const toggle = () => { on ? st.sel.delete(e.name) : st.sel.add(e.name); list(); bar(); };
           out.append(h('button', { type: 'button', class: 'row link lib-r' + (on ? ' sel' : ''), onclick: () => {
-            if (!pick) return; on ? st.sel.delete(e.name) : st.sel.add(e.name); list(); bar(); } },
+            if (!pick) return exoDetail(e.name); toggle(); } },
             exoImgs(e.name).length ? h('img', { class: 'lib-th', src: '/exo/' + exoImgs(e.name)[0], alt: '', loading: 'lazy' }) : h('span', { class: 'lib-th' }),
             h('div', { class: 'lib-tx' }, h('b', {}, e.name), h('small', {}, [e.type === 'p' ? 'Polyarticulaire' : 'Isolation', e.mine ? 'mon exo' : '', used.has(e.name) ? 'déjà fait' : ''].filter(Boolean).join(' · '))),
-            pick ? h('span', { class: 'lib-ck' + (on ? ' on' : '') }, on ? '✓' : '+') : e.mine ? h('button', { type: 'button', class: 'mu-more', onclick: ev => { ev.stopPropagation();
+            pick ? h('span', { class: 'lib-act' }, h('span', { class: 'lib-i', role: 'button', 'aria-label': 'Voir la fiche', onclick: ev => { ev.stopPropagation(); exoDetail(e.name, on ? null : toggle); } }, 'i'), h('span', { class: 'lib-ck' + (on ? ' on' : '') }, on ? '✓' : '+')) : e.mine ? h('button', { type: 'button', class: 'mu-more', onclick: ev => { ev.stopPropagation();
               actions(e.name, [['Supprimer de mes exos', () => { if (confirm(`Supprimer « ${e.name} » de tes exos ? Tes séances passées le gardent.`)) delDoc('settings', 'myex:' + e.name).then(() => { loadAll(); draw(); }); }, 'danger']]); } }, '•••') : '')); }); });
       if (t && !xs.length) out.append(h('p', { class: 'note' }, `Aucun exercice « ${st.q.trim()} ».`));
     };
@@ -1110,7 +1145,7 @@ function exerciseEditView() {
       h('button', { type: 'button', 'aria-label': 'Exercice précédent', disabled: i <= 0, onclick: () => go(-1) }, SVG('<path d="M6 15l6-6 6 6"/>')),
       h('button', { type: 'button', 'aria-label': 'Exercice suivant', disabled: i >= N - 1, onclick: () => go(1) }, SVG('<path d="M6 9l6 6 6-6"/>')),
       h('button', { type: 'button', 'aria-label': 'Valider', onclick: () => { P.idx = null; render(); } }, SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>')))));
-  w.append(exoHero(h('div', { class: 'fo-hero pe-hero' }, h('div', { class: 'pe-hero-in' }, h('h2', { class: 'fo-name' }, e.name), h('div', { class: 'pe-type' }, poly ? 'Polyarticulaire' : 'Isolation'),
+  w.append(exoHero(h('div', { class: 'fo-hero pe-hero', onclick: ev => { if (!ev.target.closest('button')) exoDetail(e.name); } }, h('div', { class: 'pe-hero-in' }, h('h2', { class: 'fo-name' }, e.name), h('div', { class: 'pe-type' }, poly ? 'Polyarticulaire' : 'Isolation'),
     info && !info.mine ? h('span', { class: 'badge' }, '★ Recommandé') : '')), e.name));
   // muscles
   const main = r.muscle || libMuscle(e.name) || (muscleOf(e.name) === 'Dos' ? 'Dorsaux' : muscleOf(e.name)), base = libMuscle(e.name);

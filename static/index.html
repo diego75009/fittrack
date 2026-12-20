@@ -607,6 +607,19 @@ body.focus #nav{display:none}body.focus{padding-bottom:30px}
 .nu-bar{box-sizing:border-box}.nu-bar>*{flex-shrink:0}.nu-bar .nu-s{flex:1 1 auto;min-width:0}
 .nu-it .lib-th{width:46px;height:46px}.nu-it .mb3 span{min-width:24px;padding:2px 4px;font-size:11px}.nu-it .nu-ek small{font-size:11px}.nu-it .nu-it-m{gap:10px}
 @media(max-width:420px){.nu-it .nu-fav{display:none}}
+/* Fiche exercice */
+.exd .cbox{margin-bottom:6px}
+.exd-shots{display:grid;grid-template-columns:1fr 1fr;gap:10px}.exd-shots figure{margin:0}
+.exd-shots img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px}
+.exd-shots figcaption{font-family:var(--wide);font-size:12px;text-transform:uppercase;color:#a7a39b;margin-top:6px}
+.exd-steps{margin:0;padding:0;list-style:none;counter-reset:s}
+.exd-steps li{counter-increment:s;position:relative;padding:12px 0 12px 48px;border-bottom:1px solid #242424;font-size:16px;line-height:1.45;color:#d8d3c9}
+.exd-steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:34px;height:34px;border-radius:50%;background:#262626;color:var(--gold);font-family:var(--wide);display:grid;place-items:center;font-size:15px}
+.exd-src{color:#6d6a65;font-size:12.5px;margin:22px 0 10px}
+.badge.mine{background:var(--cream);box-shadow:none}
+.fo-hero{cursor:pointer}
+.lib-act{display:flex;gap:8px;align-items:center}
+.lib-i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:1.5px solid #444;color:var(--ink);font-family:Georgia,serif;font-style:italic;font-weight:700}
 /* Profil */
 .p-id{display:flex;align-items:center;gap:16px;margin:0 0 10px}.p-id b{display:block;font-size:22px;font-weight:800}.p-id small{font-size:15px}
 .p-h{font-family:var(--wide);font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:30px 0 0}
