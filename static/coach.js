@@ -1227,7 +1227,7 @@ async function scanBarcode(onCode, onType) {
   const video = h('video', { class: 'sc-v', playsinline: true, muted: true, autoplay: true });
   let controls = null, done = false;
   const close = () => { done = true; try { controls && controls.stop(); } catch (e) { } ov.remove(); document.body.classList.remove('lock'); };
-  const ov = h('div', { class: 'scan' }, video, h('div', { class: 'sc-frame' }, h('i')),
+  const ov = h('div', { class: 'scan-ov' }, video, h('div', { class: 'sc-frame' }, h('i')),
     h('div', { class: 'sc-top' }, circBtn('close', close, 'Fermer'), h('div', { class: 'f-title' }, 'Code-barres'), h('span', { class: 'circ-ph' })),
     h('div', { class: 'sc-bot' }, h('p', {}, 'Place le code-barres dans le cadre.'), cta('Taper le code', () => { close(); onType(); }, 'ghost')));
   document.body.append(ov); document.body.classList.add('lock');
@@ -1357,7 +1357,7 @@ function addMeal(d, hour, pick) {
       pick ? '' : h('div', { class: 'ctabs' }, ['Fréquents', 'Récents', 'Favoris', 'Mes recettes'].map((t, k) => h('button', { type: 'button', class: k === tab ? 'on' : '', onclick: () => { tab = k; res = null; draw(); } }, t))),
       body,
       h('div', { class: 'nu-bar' }, h('label', { class: 'nu-s' }, SVG(IC.search), sIn),
-        h('button', { type: 'button', class: 'nu-b scan', 'aria-label': 'Code-barres', onclick: scan }, SVG(IC.scan)),
+        h('button', { type: 'button', class: 'nu-b nu-scan', 'aria-label': 'Code-barres', onclick: scan }, SVG(IC.scan)),
         h('button', { type: 'button', class: 'nu-b', 'aria-label': 'Saisie rapide', onclick: () => quickAdd(d, hh, pick ? (item, g) => { ov.close(); pick(item, g); } : null, () => draw()) }, SVG(IC.bolt)))));
     const done = ov.querySelector('.pg-bar > .circ:last-child'); done.replaceChildren(SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'));
   }
