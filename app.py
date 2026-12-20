@@ -41,6 +41,7 @@ STATIC_FILES = {
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
     "/coach.js": ("coach.js", "text/javascript; charset=utf-8"),
     "/media.js": ("media.js", "text/javascript; charset=utf-8"),
+    "/zxing-browser.min.js": ("zxing-browser.min.js", "text/javascript; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
     "/icon-192.png": ("icon-192.png", "image/png"),

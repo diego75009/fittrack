@@ -1217,6 +1217,37 @@ const IC = { book: '<path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-
   scan: '<path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/>', bolt: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>', shelf: '<rect x="3" y="4" width="4" height="16" rx="1"/><rect x="9" y="4" width="4" height="16" rx="1"/><path d="M15.5 5l3.5-1 2 15-3.5 1z"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', moon: '<path d="M20 15A8 8 0 1 1 9 4a6 6 0 0 0 11 11z"/>', plus: '<path d="M12 5v14M5 12h14"/>' };
 
+/* ====== scan du code-barres par la caméra (ZXing, licence MIT, chargé seulement au besoin) ====== */
+function loadZXing() {
+  if (window.ZXingBrowser) return Promise.resolve();
+  return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = '/zxing-browser.min.js'; sc.onload = ok; sc.onerror = () => ko(new Error('Lecteur de code-barres introuvable')); document.head.append(sc); });
+}
+async function scanBarcode(onCode, onType) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg('La caméra n’est disponible qu’en HTTPS : tape le code'); return onType(); }
+  const video = h('video', { class: 'sc-v', playsinline: true, muted: true, autoplay: true });
+  let controls = null, done = false;
+  const close = () => { done = true; try { controls && controls.stop(); } catch (e) { } ov.remove(); document.body.classList.remove('lock'); };
+  const ov = h('div', { class: 'scan' }, video, h('div', { class: 'sc-frame' }, h('i')),
+    h('div', { class: 'sc-top' }, circBtn('close', close, 'Fermer'), h('div', { class: 'f-title' }, 'Code-barres'), h('span', { class: 'circ-ph' })),
+    h('div', { class: 'sc-bot' }, h('p', {}, 'Place le code-barres dans le cadre.'), cta('Taper le code', () => { close(); onType(); }, 'ghost')));
+  document.body.append(ov); document.body.classList.add('lock');
+  try {
+    await loadZXing(); if (done) return;
+    const reader = new ZXingBrowser.BrowserMultiFormatReader();
+    controls = await reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } }, video, res => {
+      if (!res || done) return; const code = String(res.getText()).replace(/\D/g, '');
+      if (code.length < 8) return;
+      try { navigator.vibrate && navigator.vibrate(80); } catch (e) { }
+      close(); onCode(code);
+    });
+    if (done) controls.stop();
+  } catch (e) {
+    if (done) return; close();
+    msg(e && e.name === 'NotAllowedError' ? 'Caméra refusée : autorise-la dans les réglages du navigateur, ou tape le code' : (e.message || 'Caméra indisponible') + ' : tape le code');
+    onType();
+  }
+}
+
 /* ====== page Nutrition ====== */
 let nutriDay = null;
 function viewNutri() {
@@ -1297,9 +1328,10 @@ function addMeal(d, hour, pick) {
     const t0 = q.toLowerCase(), local = foodLib().map(x => x.item).filter(x => x.name.toLowerCase().includes(t0));
     try { const r = await offSearch(q); res = [...local, ...r.filter(x => !local.some(l => l.key === x.key))]; } catch (e) { res = local; msg(navigator.onLine === false ? 'Hors ligne : seulement tes aliments déjà utilisés' : e.message); }
     busy = false; draw(); };
-  const scan = () => sheet('Code-barres', '', '', async v => {
+  const typeCode = () => sheet('Code-barres', '', '', async v => {
     const code = String(v || '').replace(/\D/g, ''); if (code.length < 8) return msg('Code-barres invalide');
     try { askQty(await offBarcode(code)); } catch (e) { msg(e.message); } }, { text: true, ph: 'Les chiffres sous le code-barres', hint: 'Tape les chiffres écrits sous le code-barres du produit.' });
+  const scan = () => scanBarcode(async code => { try { askQty(await offBarcode(code)); } catch (e) { msg(e.message + ' (' + code + ')'); } }, typeCode);
   function draw() {
     const fl = foodLib(), body = h('div', { class: 'nu-list' });
     if (res !== null || busy) {
