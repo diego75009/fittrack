@@ -41,6 +41,7 @@ STATIC_FILES = {
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
     "/coach.js": ("coach.js", "text/javascript; charset=utf-8"),
     "/media.js": ("media.js", "text/javascript; charset=utf-8"),
+    "/zxing-browser.min.js": ("zxing-browser.min.js", "text/javascript; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
     "/icon-192.png": ("icon-192.png", "image/png"),
@@ -395,7 +396,9 @@ class Handler(BaseHTTPRequestHandler):
             if method == "GET" and path == "/":
                 with open(os.path.join(STATIC, "index.html"), "rb") as f:
                     body = f.read()
-                csp = ("default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; "
+                # Open Food Facts (recherche d'aliments, gratuite) : seules exceptions à « rien ne sort du réseau »
+                csp = ("default-src 'self'; connect-src 'self' https://world.openfoodfacts.org https://search.openfoodfacts.org; "
+                       "img-src 'self' blob: data: https://images.openfoodfacts.org; style-src 'self' 'unsafe-inline'; "
                        "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
                 return self.send_bytes(200, body, "text/html; charset=utf-8",
                                        {"Content-Security-Policy": csp, "Cache-Control": "no-store"})

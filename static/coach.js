@@ -784,7 +784,7 @@ function viewProfil() {
   const row = (t, s, fn) => h('button', { type: 'button', class: 'row link', onclick: fn }, h('div', {}, h('b', {}, t), s ? h('small', {}, s) : ''), SVG(I.chev, 'chev'));
   const goTo = k => () => { location.hash = k; };
   w.append(h('div', { class: 'p-id' }, h('div', { class: 'avatar xl' }, initials(p.name)), h('div', {}, h('b', {}, p.name || 'Toi'), h('small', {}, phaseOf(p.phase)[1]))),
-    h('h4', { class: 'p-h' }, 'Suivi'), h('div', { class: 'rows' }, row('Nutrition', 'calories du jour selon les pas', goTo('nutrition')), row('Progression', 'tes exercices', goTo('progress')), row('Photos', 'avant / après', goTo('photos'))),
+    h('h4', { class: 'p-h' }, 'Suivi'), h('div', { class: 'rows' }, row('Calories selon les pas', 'le détail du bonus de pas', goTo('steps')), row('Progression', 'tes exercices', goTo('progress')), row('Photos', 'avant / après', goTo('photos'))),
     h('h4', { class: 'p-h' }, 'Alimentation'), h('div', { class: 'rows' }, row('Phase', phaseOf(p.phase)[1], phasePicker), row('Objectifs', `${kcalOf(p) || '–'} kcal · ${num(p.steps) || 15000} pas`, () => nutritionFlow(render, 4)),
       row('Refaire mes réglages', 'les six étapes', () => nutritionFlow(render, 0)), row('Eau', `${fmt(num(p.water) || 2, 1)} L par jour`, () => sheet('Eau par jour', String(num(p.water) || 2).replace('.', ','), 'L', v => v && saveCoach({ ...coach(), water: v }).then(render), { min: 0.5, max: 8 })),
       row('Mon concept de l’alimentation', '', () => nutritionConcept())),
@@ -842,7 +842,7 @@ function focusView() {
   requestAnimationFrame(() => { const on = strip.querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); });
   // l'exercice
   const mus = typeof muscleOf === 'function' ? muscleOf(ex.name.trim()) : null, cfg = exCfg(ex.name.trim()), sg = suggest(ex.name.trim(), draft.id, draft.date);
-  w.append(exoHero(h('div', { class: 'fo-hero' }, h('div', { class: 'fo-hero-in' }, h('h2', { class: 'fo-name' }, ex.name || 'Exercice'),
+  w.append(exoHero(h('div', { class: 'fo-hero', onclick: ev => { if (!ev.target.closest('button') && ex.name) exoDetail(ex.name.trim()); } }, h('div', { class: 'fo-hero-in' }, h('h2', { class: 'fo-name' }, ex.name || 'Exercice'),
       h('button', { type: 'button', class: 'circ', 'aria-label': 'Options', onclick: () => actions(ex.name || 'Exercice', [
         ['Ajouter une série', () => { const l = ex.sets[ex.sets.length - 1]; ex.sets.push({ weight: l ? l.weight : '', reps: '', done: false }); draft.curSet = ex.sets.length - 1; redraw(); }],
         ['Retirer cette série', () => { if (ex.sets.length > 1) { ex.sets.splice(draft.curSet, 1); draft.curSet = Math.max(0, draft.curSet - 1); redraw(); } }],
@@ -888,6 +888,40 @@ function focusView() {
   };
   paintGo(); w.append(go);
   return w;
+}
+
+/* ====== Fiche détaillée d'un exercice (photos et exécution de free-exercise-db) ====== */
+const TR = { level: { beginner: 'Débutant', intermediate: 'Intermédiaire', expert: 'Avancé' },
+  equip: { barbell: 'Barre', dumbbell: 'Haltères', machine: 'Machine', other: 'Autre', 'body only': 'Poids du corps', cable: 'Poulie', 'e-z curl bar': 'Barre EZ', kettlebells: 'Kettlebell', 'medicine ball': 'Médecine-ball' },
+  force: { push: 'Poussée', pull: 'Tirage', static: 'Statique (gainage)' } };
+function exoDetail(name, onAdd) {
+  const info = exoInfo(name), db = (typeof EXODB !== 'undefined' && EXODB[name]) || {}, cfg = exCfg(name);
+  const poly = info ? info.type === 'p' : db.mech === 'compound';
+  const main = libMuscle(name) || (muscleOf(name) === 'Dos' ? 'Dorsaux' : muscleOf(name)), secs = secOf(name, main, poly).filter(m => m !== main);
+  const ov = overlay('flow exd');
+  const hist = sessionsOf(name), best = hist.length ? hist.reduce((a, b) => b.est > a.est ? b : a) : null, last = hist[hist.length - 1];
+  const bestSet = best ? best.sets.reduce((a, b) => e1rm(b.weight, b.reps) > e1rm(a.weight, a.reps) ? b : a) : null;
+  const im = exoImgs(name), shots = h('div', { class: 'exd-shots' }, im.map((f, k) => h('figure', {}, h('img', { src: '/exo/' + f, alt: '' }), h('figcaption', {}, 'Position ' + (k + 1)))));
+  const rowI = (k, v) => v ? h('div', { class: 'cb-r' }, h('span', {}, k), h('b', {}, v)) : '';
+  ov.append(h('div', { class: 'f-in' },
+    h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Exercice'), onAdd ? circBtn('chev', () => { ov.close(); onAdd(); }, 'Ajouter') : h('span', { class: 'circ-ph' })),
+    exoHero(h('div', { class: 'fo-hero pe-hero' }, h('div', { class: 'pe-hero-in' }, h('h2', { class: 'fo-name' }, name), h('div', { class: 'pe-type' }, poly ? 'Polyarticulaire' : 'Isolation'),
+      info && !info.mine ? h('span', { class: 'badge' }, '★ Recommandé') : info && info.mine ? h('span', { class: 'badge mine' }, 'Mon exo') : '')), name),
+    main ? [h('div', { class: 'fo-k' }, 'Muscles'), h('div', { class: 'mts' }, muscleTile(main, 'main'), ...secs.slice(0, 2).map(m => muscleTile(m, 'sec')))] : '',
+    h('div', { class: 'fo-k' }, 'En bref'),
+    h('div', { class: 'cbox' }, rowI('Type', poly ? 'Polyarticulaire' : 'Isolation'), rowI('Mouvement', TR.force[db.force]), rowI('Matériel', TR.equip[db.equip] || db.equip), rowI('Niveau', TR.level[db.level]),
+      rowI('Répétitions conseillées', `${cfg.rep_min} – ${cfg.rep_max}`), rowI('Repos conseillé', poly ? '3 – 5 min' : '1 min 30 – 2 min'), rowI('Effort', '0 – 2 RIR')),
+    im.length ? [h('div', { class: 'fo-k' }, 'Exécution'), shots] : '',
+    db.steps && db.steps.length ? [h('div', { class: 'fo-k row-k' }, h('span', {}, 'Étapes'), h('small', {}, 'en anglais, free-exercise-db')),
+      h('ol', { class: 'exd-steps' }, db.steps.map(t => h('li', {}, t)))] : h('p', { class: 'note' }, 'Pas de description pour cet exercice.'),
+    cfg.setup ? [h('div', { class: 'fo-k' }, 'Mon réglage'), h('p', { class: 'note' }, cfg.setup)] : '',
+    h('div', { class: 'fo-k' }, 'Mon historique'),
+    hist.length ? h('div', { class: 'cbox' }, rowI('Séances', String(hist.length)), rowI('Dernière fois', `${fmtDate(last.date)} · ${sets2txt(last.sets)}`),
+      rowI('Meilleure série', bestSet ? `${bestSet.reps} × ${fmt(bestSet.weight, 2)} kg` : ''), rowI('1RM estimé', best ? `${fmt(best.est, 1)} kg` : ''))
+      : h('p', { class: 'note' }, 'Tu n’as pas encore fait cet exercice.'),
+    onAdd ? h('div', { class: 'f-foot' }, cta('Ajouter cet exercice', () => { ov.close(); onAdd(); })) : '',
+    db.en ? h('p', { class: 'exd-src' }, `Photos et étapes : free-exercise-db (domaine public), fiche « ${db.en} ».`) : ''));
+  const ok = ov.querySelector('.pg-bar > .circ:last-child'); if (onAdd && ok) ok.replaceChildren(SVG('<path d="M12 5v14M5 12h14"/>'));
 }
 
 /* ====== Bibliothèque d'exercices par muscle ====== */
@@ -958,11 +992,12 @@ function libraryUI(host, pick) {
       if (st.m === 'Mes exos' && !xs.length) out.append(h('p', { class: 'note' }, 'Tu n’as pas encore d’exercice à toi. Crée ceux qui manquent à la bibliothèque.'));
       groups.forEach(([g, es]) => { if (!es.length) return; out.append(h('h4', { class: 'p-h' }, g));
         es.forEach(e => { const on = st.sel.has(e.name);
+          const toggle = () => { on ? st.sel.delete(e.name) : st.sel.add(e.name); list(); bar(); };
           out.append(h('button', { type: 'button', class: 'row link lib-r' + (on ? ' sel' : ''), onclick: () => {
-            if (!pick) return; on ? st.sel.delete(e.name) : st.sel.add(e.name); list(); bar(); } },
+            if (!pick) return exoDetail(e.name); toggle(); } },
             exoImgs(e.name).length ? h('img', { class: 'lib-th', src: '/exo/' + exoImgs(e.name)[0], alt: '', loading: 'lazy' }) : h('span', { class: 'lib-th' }),
             h('div', { class: 'lib-tx' }, h('b', {}, e.name), h('small', {}, [e.type === 'p' ? 'Polyarticulaire' : 'Isolation', e.mine ? 'mon exo' : '', used.has(e.name) ? 'déjà fait' : ''].filter(Boolean).join(' · '))),
-            pick ? h('span', { class: 'lib-ck' + (on ? ' on' : '') }, on ? '✓' : '+') : e.mine ? h('button', { type: 'button', class: 'mu-more', onclick: ev => { ev.stopPropagation();
+            pick ? h('span', { class: 'lib-act' }, h('span', { class: 'lib-i', role: 'button', 'aria-label': 'Voir la fiche', onclick: ev => { ev.stopPropagation(); exoDetail(e.name, on ? null : toggle); } }, 'i'), h('span', { class: 'lib-ck' + (on ? ' on' : '') }, on ? '✓' : '+')) : e.mine ? h('button', { type: 'button', class: 'mu-more', onclick: ev => { ev.stopPropagation();
               actions(e.name, [['Supprimer de mes exos', () => { if (confirm(`Supprimer « ${e.name} » de tes exos ? Tes séances passées le gardent.`)) delDoc('settings', 'myex:' + e.name).then(() => { loadAll(); draw(); }); }, 'danger']]); } }, '•••') : '')); }); });
       if (t && !xs.length) out.append(h('p', { class: 'note' }, `Aucun exercice « ${st.q.trim()} ».`));
     };
@@ -1110,7 +1145,7 @@ function exerciseEditView() {
       h('button', { type: 'button', 'aria-label': 'Exercice précédent', disabled: i <= 0, onclick: () => go(-1) }, SVG('<path d="M6 15l6-6 6 6"/>')),
       h('button', { type: 'button', 'aria-label': 'Exercice suivant', disabled: i >= N - 1, onclick: () => go(1) }, SVG('<path d="M6 9l6 6 6-6"/>')),
       h('button', { type: 'button', 'aria-label': 'Valider', onclick: () => { P.idx = null; render(); } }, SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>')))));
-  w.append(exoHero(h('div', { class: 'fo-hero pe-hero' }, h('div', { class: 'pe-hero-in' }, h('h2', { class: 'fo-name' }, e.name), h('div', { class: 'pe-type' }, poly ? 'Polyarticulaire' : 'Isolation'),
+  w.append(exoHero(h('div', { class: 'fo-hero pe-hero', onclick: ev => { if (!ev.target.closest('button')) exoDetail(e.name); } }, h('div', { class: 'pe-hero-in' }, h('h2', { class: 'fo-name' }, e.name), h('div', { class: 'pe-type' }, poly ? 'Polyarticulaire' : 'Isolation'),
     info && !info.mine ? h('span', { class: 'badge' }, '★ Recommandé') : '')), e.name));
   // muscles
   const main = r.muscle || libMuscle(e.name) || (muscleOf(e.name) === 'Dos' ? 'Dorsaux' : muscleOf(e.name)), base = libMuscle(e.name);
@@ -1152,6 +1187,96 @@ function libraryGrid(onMuscle) {
     h('button', { type: 'button', class: 'mt', onclick: () => onMuscle('Mes exos') }, h('div', { class: 'mt-i mine' }, 'Mes exos'), h('b', {}, 'Mes exos'), h('small', {}, `${counts('Mes exos')} exercice${counts('Mes exos') > 1 ? 's' : ''}`)));
 }
 
+/* ====== Musculation : la séance du jour, son récap, le programme de la semaine ====== */
+let RECAP = null, WEEK = false;
+const dow0 = d => (new Date(d + 'T00:00:00').getDay() + 6) % 7;   // 0 = lundi
+const weekMon = d => addDays(d, -dow0(d));
+const progMain = (n, e) => { const r = ((progMeta(n) || {}).ex || {})[e] || {}; const m = r.muscle || libMuscle(e) || muscleOf(e); return m === 'Dos' ? 'Dorsaux' : m; };
+function progStats(names) {
+  const per = {}, sec = new Set(); let sets = 0, exs = 0;
+  names.forEach(n => progExs(n).forEach(e => { exs++; sets += e.sets.length; const m = progMain(n, e.name); if (m) per[m] = (per[m] || 0) + e.sets.length;
+    const i = exoInfo(e.name); secOf(e.name, m, i && i.type === 'p').forEach(x => sec.add(x)); }));
+  const mains = Object.keys(per).sort((a, b) => per[b] - per[a]);
+  return { sets, exs, per, mains, secs: [...sec].filter(m => !per[m]), muscles: new Set([...mains, ...sec]).size };
+}
+const doneOn = (n, from, to) => S.workouts.some(w => w.name === n && w.date >= from && w.date <= (to || from));
+const listFr = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1];
+// progression sur 3 mois : 1RM estimé de la 1re séance contre la dernière, sur 90 jours
+function exProg(name) {
+  const lo = addDays(today(), -90), ss = sessionsOf(name).filter(s => s.date >= lo);
+  if (ss.length < 2) return null;
+  const a = ss[0].est, b = ss[ss.length - 1].est; return { pct: (b / a - 1) * 100, n: ss.length, from: a, to: b };
+}
+function progCard(items) {
+  const ps = items.map(exProg).filter(Boolean), avg = ps.length ? mean(ps.map(x => x.pct)) : null;
+  return h('button', { type: 'button', class: 'mt-card', onclick: () => { location.hash = 'progress'; } }, h('div', {}, h('b', {}, 'Progression'), h('small', {}, '3 mois')),
+    avg === null ? h('span', { class: 'muted' }, 'Pas encore assez de séances') : h('span', { class: 'mt-pct ' + (avg >= 0 ? 'g' : 'o') }, `${avg >= 0 ? '+' : '−'}${fmt(Math.abs(avg), 1)} %`, h('small', {}, ' 1RM estimé')));
+}
+const figs = st => h('div', { class: 'pg-figs' }, figSVG('front', st.mains, st.secs), figSVG('back', st.mains, st.secs));
+const goBtn = (t, fn) => h('button', { type: 'button', class: 'go-btn', onclick: fn }, SVG('<path d="M8 5l11 7-11 7z"/>'), t);
+function muscuToday() {
+  const d = today(), progs = progList(), todays = progs.filter(n => (progMeta(n) || {}).day === dow0(d));
+  const w = h('div', { class: 'mtd' });
+  w.append(h('div', { class: 'pg-bar' }, h('button', { type: 'button', class: 'circ', 'aria-label': 'Bibliothèque d’exercices', onclick: () => { location.hash = 'library'; } }, SVG(IC.shelf)),
+    h('div', { class: 'f-title' }, 'Musculation'), circBtn('info', openSources, 'Mes sources')));
+  if (todays.length) todays.forEach(n => {
+    const st = progStats([n]), done = doneOn(n, d);
+    w.append(h('section', { class: 'mt-hero' }, h('button', { type: 'button', class: 'mt-hero-b', onclick: () => { RECAP = n; render(); scrollTo(0, 0); } },
+      h('div', { class: 'pg-k' }, `${DAYS[dow0(d)]} · ${st.sets} séries`), h('div', { class: 'pg-title' }, n), figs(st), done ? h('span', { class: 'stamp big' }, 'Fait') : '',
+      st.mains.length ? h('p', { class: 'mt-sum' }, listFr(st.mains.slice(0, 2).map((m, i) => i ? m.toLowerCase() : m))) : '',
+      h('div', { class: 'mt-stats' }, `${st.exs} exercices · ${st.muscles} muscles · ${st.sets} séries`)),
+      goBtn(done ? 'Refaire la séance' : 'Démarrer la séance', () => startProg(n))));
+  });
+  else w.append(h('section', { class: 'mt-hero' }, h('div', { class: 'pg-title' }, 'Séance libre'), h('div', { class: 'mt-free' }, figSVG('front', [], [])), h('div', { class: 'mt-stats' }, 'Sans programme'),
+    goBtn('Démarrer la séance', () => { draft = newDraft(); draft.name = 'Séance libre'; render(); })));
+  const all = progs.flatMap(n => progExs(n).map(e => e.name));
+  w.append(progCard([...new Set(all)]),
+    h('button', { type: 'button', class: 'mt-card', onclick: () => { WEEK = true; render(); scrollTo(0, 0); } }, h('div', {}, h('b', {}, 'Mon programme'), h('small', {}, `${progs.length} séance${progs.length > 1 ? 's' : ''} · la semaine`)), weekDots()),
+    h('div', { class: 'mu-actions' }, cta('+ Nouvelle séance', newProgramsFlow, 'ghost'), cta('+ Séance libre', () => { draft = newDraft(); render(); }, 'ghost')));
+  const hist = muscuHome().querySelector('details.fold'); if (hist) w.append(hist);
+  return w;
+}
+function weekDots() {
+  const mon = weekMon(today()), box = h('span', { class: 'wk-dots' });
+  for (let i = 0; i < 7; i++) { const d = addDays(mon, i), any = S.workouts.some(w => w.date === d), planned = progList().some(n => (progMeta(n) || {}).day === i);
+    box.append(h('i', { class: any ? 'on' : planned ? 'pl' : '' })); }
+  return box;
+}
+function programRecap(n) {
+  const progs = progList(), pos = progs.indexOf(n), m = progMeta(n) || {}, st = progStats([n]), exs = progExs(n), w = h('div', { class: 'mtd recap' });
+  w.append(h('div', { class: 'pg-bar' }, h('div', { class: 'pe-l' }, circBtn('back', () => { RECAP = null; render(); }, 'Retour'), h('div', { class: 'f-title trunc' }, n)),
+    h('div', { class: 'pill' }, h('button', { type: 'button', 'aria-label': 'Options', onclick: () => actions(n, [['Modifier la séance', () => { RECAP = null; openProgram(n); }],
+        ['Supprimer', () => { if (confirm(`Supprimer « ${n} » ? Tes séances passées restent dans l’historique.`)) { RECAP = null; deleteProg(n); } }, 'danger']]) }, SVG('<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>', 'dots')),
+      h('button', { type: 'button', 'aria-label': 'Séance précédente', disabled: pos <= 0, onclick: () => { RECAP = progs[pos - 1]; render(); } }, SVG('<path d="M6 15l6-6 6 6"/>')),
+      h('button', { type: 'button', 'aria-label': 'Séance suivante', disabled: pos >= progs.length - 1, onclick: () => { RECAP = progs[pos + 1]; render(); } }, SVG('<path d="M6 9l6 6 6-6"/>')))));
+  w.append(h('section', { class: 'mt-hero' }, h('div', { class: 'pg-k' }, (m.day != null ? DAYS[m.day] + ' · ' : '') + `${st.sets} séries`), h('div', { class: 'pg-title' }, n), figs(st),
+    (m.day != null ? doneOn(n, addDays(weekMon(today()), m.day)) : doneOn(n, weekMon(today()), today())) ? h('span', { class: 'stamp big' }, 'Fait') : '',
+    st.mains.length ? h('p', { class: 'mt-sum' }, listFr(st.mains.slice(0, 2).map((x, i) => i ? x.toLowerCase() : x))) : '',
+    h('div', { class: 'mt-stats' }, `${st.exs} exercices · ${st.muscles} muscles · ${st.sets} séries`)));
+  w.append(progCard(exs.map(e => e.name)), h('div', { class: 'fo-k' }, 'Exercices · progression 3 mois'));
+  exs.forEach(e => { const im = exoImgs(e.name), p = exProg(e.name), info = exoInfo(e.name);
+    w.append(h('button', { type: 'button', class: 'mt-ex', onclick: () => exoDetail(e.name) },
+      h('div', { class: 'mt-ex-i', style: im.length ? `background-image:url(/exo/${im[0]})` : '' }, info && !info.mine ? h('span', { class: 'mt-star' }, '★') : ''),
+      h('div', { class: 'mt-ex-t' }, h('b', {}, e.name), h('small', {}, progMain(n, e.name) || ''), h('span', { class: 'mt-chip' }, `${e.sets.length} série${e.sets.length > 1 ? 's' : ''}`),
+        h('div', { class: 'mt-ex-p' }, p ? [h('b', { class: p.pct >= 0 ? 'g' : 'o' }, `${p.pct >= 0 ? '+' : '−'}${fmt(Math.abs(p.pct), 1)} %`), ` · ${fmt(p.from, 1)} → ${fmt(p.to, 1)} kg (1RM estimé, ${p.n} séances)`] : 'Pas encore assez de séances')))); });
+  if (!exs.length) w.append(h('p', { class: 'note' }, 'Aucun exercice : modifie la séance pour en ajouter.'));
+  w.append(h('div', { class: 'go-sticky' }, goBtn('Démarrer la séance', () => { RECAP = null; startProg(n); })));
+  return w;
+}
+function weekView() {
+  const progs = progList(), st = progStats(progs), mon = weekMon(today()), w = h('div', { class: 'mtd week' });
+  const lvl = (coach().sessions || 0) >= 5 || st.sets >= 110 ? 'Avancé' : st.sets >= 60 ? 'Intermédiaire' : 'Débutant';
+  w.append(h('div', { class: 'pg-bar' }, circBtn('back', () => { WEEK = false; render(); }, 'Retour'), h('div', { class: 'f-title' }, 'Mon programme'), h('span', { class: 'circ-ph' })),
+    h('section', { class: 'mt-hero' }, figs(st), h('p', { class: 'mt-sum' }, lvl), h('div', { class: 'mt-stats' }, `${progs.length} séances · ${st.muscles} muscles · ${st.sets} séries`)),
+    progCard([...new Set(progs.flatMap(n => progExs(n).map(e => e.name)))]));
+  progs.forEach(n => { const m = progMeta(n) || {}, s = progStats([n]), day = m.day, done = day != null ? doneOn(n, addDays(mon, day)) : doneOn(n, mon, today());
+    w.append(h('div', { class: 'wk-card' }, h('button', { type: 'button', class: 'wk-main', onclick: () => { WEEK = false; RECAP = n; render(); scrollTo(0, 0); } },
+      h('div', { class: 'wk-fig' }, figSVG(s.mains.some(x => sideOf(x) === 'back') && !s.mains.some(x => sideOf(x) === 'front') ? 'back' : 'front', s.mains, s.secs)),
+      h('small', {}, day != null ? DAYS[day] : 'Sans jour'), h('b', {}, n), h('span', {}, `${s.sets} séries`), h('span', { class: 'stamp ' + (done ? '' : 'no') }, done ? 'Fait' : 'Pas fait')),
+      h('button', { type: 'button', class: 'mu-go', 'aria-label': 'Démarrer', onclick: () => { WEEK = false; startProg(n); } }, SVG('<path d="M8 5l11 7-11 7z"/>')))); });
+  return w;
+}
+
 function viewMuscu() {
   const p = coach();
   if (!p.trainDone && !document.querySelector('.ov')) setTimeout(() => trainingConcept(() => recordFlow(render, 2), () => saveCoach({ ...coach(), trainDone: true })), 0);
@@ -1159,15 +1284,278 @@ function viewMuscu() {
   if (rdraft) { const w = routineEditor(); w.classList.add('mu', 'redit');
     const add = cta('+ Ajouter depuis la bibliothèque', () => pickExos(es => { rdraft.exercises = rdraft.exercises.filter(e => e.name.trim()); es.forEach(e => rdraft.exercises.push({ name: e.name, sets: [1, 2, 3].map(() => ({ weight: null, reps: null })) })); render(); }));
     const t = w.querySelector('.card') || w.lastChild; t.parentNode.insertBefore(add, t); return w; }
-  return draft ? (draft.list ? sessionView() : focusView()) : muscuHome();
+  if (draft) return draft.list ? sessionView() : focusView();
+  if (RECAP && progList().includes(RECAP)) return programRecap(RECAP);
+  if (WEEK) return weekView();
+  RECAP = null; return muscuToday();
+}
+
+/* ====== Nutrition : journal des repas, Open Food Facts, recettes ======
+   Rien n'est obligatoire : sans repas noté, je compte toujours que tu as mangé ton objectif.
+   Dès qu'un repas est noté (ou un jeûne), c'est ton vrai total qui compte. */
+const NUT = [['kcal', 'Énergie', 'kcal'], ['P', 'Protéines', 'g'], ['C', 'Glucides', 'g'], ['L', 'Lipides', 'g'], ['F', 'Fibres', 'g'], ['salt', 'Sel', 'g'], ['sugar', 'Sucres', 'g'], ['sat', 'Acides gras saturés', 'g'], ['sodium', 'Sodium', 'mg'], ['calcium', 'Calcium', 'mg'], ['iron', 'Fer', 'mg'], ['vitc', 'Vitamine C', 'mg'], ['potassium', 'Potassium', 'mg'], ['magnesium', 'Magnésium', 'mg']];
+const NK = NUT.map(x => x[0]);
+const foodDoc = d => { const x = D.settings.get('food:' + d); return x && !x.deleted ? { entries: [], ...x.data } : { entries: [] }; };
+const saveFood = (d, f) => putDoc('settings', 'food:' + d, f);
+const r1 = x => Math.round(x * 10) / 10;
+const totals = es => Object.fromEntries(NK.map(k => [k, es.reduce((s, e) => s + (num(e[k]) || 0), 0)]));
+const _dayData = dayData;
+dayData = d => { const x = _dayData(d), f = foodDoc(d); if (f.fast) x.kcal = 0; else if (f.entries.length) x.kcal = Math.round(totals(f.entries).kcal); return x; };
+function nutriTargets(d) {
+  const p = coach(), k = dayTarget(d) || kcalOf(p) || num(nutriProfile().base) || 2000, m = macrosOf(p) || { P: Math.round(k * .2 / 4), L: Math.round(k * .3 / 9) };
+  return { kcal: k, P: m.P, L: m.L, C: Math.max(0, Math.round((k - 4 * m.P - 9 * m.L) / 4)), F: Math.round(15 * k / 1000) };
+}
+// mes aliments déjà utilisés (pour Fréquents, Récents, Favoris, et hors ligne)
+const foodLib = () => live('settings').filter(d => d.key.startsWith('foodlib:')).map(d => ({ key: d.key.slice(8), ...d.data }));
+const recipes = () => live('settings').filter(d => d.key.startsWith('recipe:')).map(d => ({ id: d.key.slice(7), ...d.data })).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+function remember(item, hour) {
+  const k = 'foodlib:' + item.key, cur = D.settings.get(k), o = cur && !cur.deleted ? cur.data : {};
+  const hours = { ...(o.hours || {}) }; hours[hour] = (hours[hour] || 0) + 1;
+  return ['settings', k, { item: { ...item, img: item.img || o.item?.img }, n: (o.n || 0) + 1, last: Date.now(), fav: !!o.fav, hours }];
+}
+const recipePer = r => { const t = totals(r.items.map(i => scale(i.per100, i.g))), n = Math.max(1, num(r.portions) || 1); return Object.fromEntries(NK.map(k => [k, t[k] / n])); };
+function scale(per, g) { return Object.fromEntries(NK.map(k => [k, per && per[k] != null ? per[k] * g / 100 : 0])); }
+// Open Food Facts : recherche et code-barres (gratuit, sans compte)
+const OFF = 'https://world.openfoodfacts.org';
+const OFF_FIELDS = 'code,product_name,product_name_fr,brands,nutriments,serving_quantity,image_small_url,quantity';
+function offItem(p) {
+  const n = p.nutriments || {}, v = k => (n[k] === undefined || n[k] === '' ? null : num(n[k]));
+  const kcal = v('energy-kcal_100g') ?? (v('energy_100g') != null ? v('energy_100g') / 4.184 : null);
+  return { key: 'off:' + p.code, name: (p.product_name_fr || p.product_name || 'Produit sans nom').trim(), brand: (p.brands || '').split(',')[0].trim(), img: p.image_small_url || '', serving: num(p.serving_quantity) || null,
+    per100: { kcal, P: v('proteins_100g'), C: v('carbohydrates_100g'), L: v('fat_100g'), F: v('fiber_100g'), salt: v('salt_100g'), sugar: v('sugars_100g'), sat: v('saturated-fat_100g'),
+      sodium: v('sodium_100g') != null ? v('sodium_100g') * 1000 : null, calcium: v('calcium_100g') != null ? v('calcium_100g') * 1000 : null, iron: v('iron_100g') != null ? v('iron_100g') * 1000 : null,
+      vitc: v('vitamin-c_100g') != null ? v('vitamin-c_100g') * 1000 : null, potassium: v('potassium_100g') != null ? v('potassium_100g') * 1000 : null, magnesium: v('magnesium_100g') != null ? v('magnesium_100g') * 1000 : null } };
+}
+async function offSearch(q) {
+  // moteur de recherche d'Open Food Facts (l'ancien search.pl demande désormais un compte)
+  const u = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(q)}&page_size=30&langs=fr&fields=${OFF_FIELDS}`;
+  const r = await fetchT(u, {}, 15000); if (!r.ok) throw new Error('Open Food Facts ne répond pas');
+  return ((await r.json()).hits || []).map(p => offItem({ ...p, brands: Array.isArray(p.brands) ? p.brands.map(b => String(b).replace(/^[a-z]{2}:/, '')).join(',') : p.brands })).filter(x => x.per100.kcal != null);
+}
+async function offBarcode(code) {
+  const r = await fetchT(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`, {}, 15000); if (!r.ok) throw new Error('Produit introuvable');
+  const j = await r.json(); if (!j.product) throw new Error('Produit introuvable'); return offItem({ ...j.product, code });
+}
+
+/* ---- petits éléments ---- */
+const macroBar = x => h('div', { class: 'mb3' }, h('span', { class: 'p' }, fmt(x.P || 0, 0)), h('span', { class: 'c' }, fmt(x.C || 0, 0)), h('span', { class: 'l' }, fmt(x.L || 0, 0)));
+const emptyState = (icon, title, text) => h('div', { class: 'nu-empty' }, SVG(icon), h('b', {}, title), h('p', {}, text));
+const IC = { book: '<path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z"/><path d="M12 6v14"/>', bars: '<rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="8" width="4" height="12" rx="1"/><rect x="16" y="4" width="4" height="16" rx="1"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  scan: '<path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/>', bolt: '<path d="M13 2L5 14h6l-1 8 8-12h-6z"/>', shelf: '<rect x="3" y="4" width="4" height="16" rx="1"/><rect x="9" y="4" width="4" height="16" rx="1"/><path d="M15.5 5l3.5-1 2 15-3.5 1z"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', moon: '<path d="M20 15A8 8 0 1 1 9 4a6 6 0 0 0 11 11z"/>', plus: '<path d="M12 5v14M5 12h14"/>' };
+
+/* ====== scan du code-barres par la caméra (ZXing, licence MIT, chargé seulement au besoin) ====== */
+function loadZXing() {
+  if (window.ZXingBrowser) return Promise.resolve();
+  return new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = '/zxing-browser.min.js'; sc.onload = ok; sc.onerror = () => ko(new Error('Lecteur de code-barres introuvable')); document.head.append(sc); });
+}
+async function scanBarcode(onCode, onType) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { msg('La caméra n’est disponible qu’en HTTPS : tape le code'); return onType(); }
+  const video = h('video', { class: 'sc-v', playsinline: true, muted: true, autoplay: true });
+  let controls = null, done = false;
+  const close = () => { done = true; try { controls && controls.stop(); } catch (e) { } ov.remove(); document.body.classList.remove('lock'); };
+  const ov = h('div', { class: 'scan-ov' }, video, h('div', { class: 'sc-frame' }, h('i')),
+    h('div', { class: 'sc-top' }, circBtn('close', close, 'Fermer'), h('div', { class: 'f-title' }, 'Code-barres'), h('span', { class: 'circ-ph' })),
+    h('div', { class: 'sc-bot' }, h('p', {}, 'Place le code-barres dans le cadre.'), cta('Taper le code', () => { close(); onType(); }, 'ghost')));
+  document.body.append(ov); document.body.classList.add('lock');
+  try {
+    await loadZXing(); if (done) return;
+    const reader = new ZXingBrowser.BrowserMultiFormatReader();
+    controls = await reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } }, video, res => {
+      if (!res || done) return; const code = String(res.getText()).replace(/\D/g, '');
+      if (code.length < 8) return;
+      try { navigator.vibrate && navigator.vibrate(80); } catch (e) { }
+      close(); onCode(code);
+    });
+    if (done) controls.stop();
+  } catch (e) {
+    if (done) return; close();
+    msg(e && e.name === 'NotAllowedError' ? 'Caméra refusée : autorise-la dans les réglages du navigateur, ou tape le code' : (e.message || 'Caméra indisponible') + ' : tape le code');
+    onType();
+  }
+}
+
+/* ====== page Nutrition ====== */
+let nutriDay = null;
+function viewNutri() {
+  const d = nutriDay || today(), isToday = d === today(), f = foodDoc(d), t = totals(f.entries), tg = nutriTargets(d), w = h('div', { class: 'nu' });
+  const go = n => { const nd = addDays(d, n); if (nd > today()) return; nutriDay = nd === today() ? null : nd; render(); };
+  w.append(h('div', { class: 'pg-bar' }, circBtn('back', () => {}, ''), h('div', { class: 'f-title' }, 'Nutrition'),
+    h('div', { class: 'pill' }, h('button', { type: 'button', 'aria-label': 'Mes sources', onclick: openSources }, SVG(I.info)), h('button', { type: 'button', 'aria-label': 'Ajouter', onclick: () => addMeal(d) }, SVG(IC.plus)))));
+  const lib = w.querySelector('.pg-bar .circ'); lib.replaceChildren(SVG(IC.shelf)); lib.setAttribute('aria-label', 'Mes recettes'); lib.onclick = () => recipesView();
+  w.append(h('div', { class: 'dnav' }, circBtn('back', () => go(-1), 'Jour précédent'), h('div', { class: 'dlabel' }, isToday ? 'Aujourd’hui' : longDate(d)),
+    h('button', { type: 'button', class: 'circ', disabled: isToday, onclick: () => go(1), 'aria-label': 'Jour suivant' }, SVG(I.chev))));
+  const left = (a, b) => { const r = Math.round(a - b); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r); };
+  const bar = (v, g, cls) => h('div', { class: 'nb ' + cls }, h('i', { style: `width:${g ? Math.min(100, v / g * 100) : 0}%` }));
+  const mac = (k, label, cls) => h('div', { class: 'nm' }, h('div', {}, h('b', { class: 'num ' + cls }, fmt(t[k], 0)), h('small', {}, ` / ${tg[k]} g`)), bar(t[k], tg[k], cls), h('div', { class: 'nm-l' }, h('span', {}, label), h('b', { class: cls }, left(t[k], tg[k]))));
+  w.append(h('section', { class: 'nu-sum' },
+    h('div', { class: 'ns-k' }, h('div', {}, h('b', { class: 'num teal big' }, fmt(t.kcal, 0)), h('small', {}, ` / ${tg.kcal} kcal`)), h('b', { class: 'num teal' }, left(t.kcal, tg.kcal))), bar(t.kcal, tg.kcal, 'teal'),
+    h('div', { class: 'nm3' }, mac('P', 'Protéines', 'p'), mac('C', 'Glucides', 'c'), mac('L', 'Lipides', 'l'))));
+  w.append(h('div', { class: 'fo-k' }, 'Repas'));
+  if (f.fast) w.append(h('p', { class: 'mp-say sm' }, 'Jour de jeûne. ', h('em', { class: 'teal' }, '0 kcal'), ' compté pour ce jour.'));
+  else if (!f.entries.length) w.append(h('p', { class: 'mp-say sm' }, isToday ? 'Rien de noté aujourd’hui. Je compte ton objectif tant que tu ne notes rien.' : 'Rien de noté ce jour-là.'));
+  const byH = {}; f.entries.forEach(e => { (byH[e.h] = byH[e.h] || []).push(e); });
+  Object.keys(byH).sort((a, b) => a - b).forEach(hh => {
+    const es = byH[hh], tt = totals(es);
+    w.append(h('div', { class: 'nu-h' }, h('b', { class: 'num' }, `${hh}h`), h('span', {}, `${fmt(tt.kcal, 0)} kcal`), h('button', { type: 'button', class: 'lnk', onclick: () => addMeal(d, +hh) }, '+ Ajouter')));
+    es.forEach(e => w.append(h('button', { type: 'button', class: 'nu-e', onclick: () => editEntry(d, e) },
+      e.img ? h('img', { class: 'lib-th', src: e.img, alt: '', loading: 'lazy' }) : h('span', { class: 'lib-th' }),
+      h('div', { class: 'lib-tx' }, h('b', {}, e.name), h('small', {}, e.portions ? `${fmt(e.portions, 2)} portion${e.portions > 1 ? 's' : ''}` : e.g ? `${fmt(e.g, 0)} g` : 'saisie rapide')),
+      h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(e.kcal, 0)), h('small', {}, 'kcal'), macroBar(e)))));
+  });
+  w.append(cta('+ Ajouter un repas', () => addMeal(d), 'ghost'),
+    cta('Reprendre une journée', () => copyDay(d), 'ghost'),
+    cta(f.fast ? 'Annuler le jeûne' : 'Jour de jeûne', () => { if (!f.fast && f.entries.length && !confirm('Marquer ce jour en jeûne ? Les repas notés restent, mais le jour compte 0 kcal.')) return; saveFood(d, { ...f, fast: !f.fast }).then(render); }, 'ghost'));
+  return w;
+}
+function copyDay(d) {
+  const days = []; for (let i = 1; i <= 30; i++) { const x = addDays(d, -i), f = foodDoc(x); if (f.entries.length) days.push([x, f]); }
+  if (!days.length) return msg('Aucune journée notée sur les 30 derniers jours');
+  actions('Reprendre une journée', days.slice(0, 12).map(([x, f]) => [`${longDate(x)} · ${fmt(totals(f.entries).kcal, 0)} kcal`, () => {
+    const cur = foodDoc(d); saveFood(d, { ...cur, fast: false, entries: [...cur.entries, ...f.entries.map(e => ({ ...e, id: uid() }))] }).then(render).then(() => msg('Journée reprise'));
+  }]));
+}
+function editEntry(d, e) {
+  const f = foodDoc(d), upd = patch => saveFood(d, { ...f, entries: f.entries.map(x => x.id === e.id ? { ...x, ...patch } : x) }).then(render);
+  const rescale = k => { const r = k / (e.portions || e.g); return Object.fromEntries(NK.map(n => [n, (num(e[n]) || 0) * r])); };
+  actions(e.name, [
+    ...(e.portions ? [['Changer les portions', () => sheet('Portions', String(e.portions).replace('.', ','), 'portion', v => v && upd({ ...rescale(v), portions: v }), { min: 0.1, max: 50 })]]
+      : e.g ? [['Changer la quantité', () => sheet('Quantité', String(e.g), 'g', v => v && upd({ ...rescale(v), g: v }), { min: 1, max: 5000 })]] : []),
+    ['Changer l’heure', () => actions('Heure', Array.from({ length: 24 }, (_, k) => [`${k}h`, () => upd({ h: k })]))],
+    ['Supprimer', () => saveFood(d, { ...f, entries: f.entries.filter(x => x.id !== e.id) }).then(render), 'danger']]);
+}
+
+/* ====== ajouter un repas ====== */
+// pick(item, grams|portions) : sert aussi à remplir une recette
+function addMeal(d, hour, pick) {
+  const ov = overlay('flow nu-addov'); let tab = pick ? 1 : 0, q = '', res = null, busy = false, hh = hour ?? new Date().getHours();
+  const log = async (item, qty, isRecipe) => {
+    const vals = isRecipe ? Object.fromEntries(NK.map(k => [k, (item.per[k] || 0) * qty])) : scale(item.per100, qty);
+    if (pick) { ov.close(); return pick(item, qty); }
+    const cur = foodDoc(d), e = { id: uid(), h: hh, key: item.key, name: item.name, img: item.img || '', ...(isRecipe ? { portions: qty } : { g: qty }), ...Object.fromEntries(NK.map(k => [k, r1(vals[k])])) };
+    await putDocs([['settings', 'food:' + d, { ...cur, fast: false, entries: [...cur.entries, e] }], ...(isRecipe ? [] : [remember(item, hh)])]);
+    msg(`${item.name} ajouté · ${fmt(vals.kcal, 0)} kcal`); draw();
+  };
+  const askQty = (item, isRecipe) => isRecipe
+    ? sheet(item.name, '1', 'portion', v => v && log(item, v, true), { min: 0.1, max: 50, hint: `${fmt(item.per.kcal, 0)} kcal par portion` })
+    : sheet(item.name, String(item.serving || 100), 'g', v => v && log(item, v), { min: 1, max: 5000, hint: `${fmt(item.per100.kcal, 0)} kcal pour 100 g` + (item.serving ? ` · portion : ${fmt(item.serving, 0)} g` : '') });
+  const toggleFav = item => { const k = 'foodlib:' + item.key, c = D.settings.get(k), o = c && !c.deleted ? c.data : { item, n: 0, last: Date.now(), hours: {} }; putDoc('settings', k, { ...o, fav: !o.fav }).then(draw); };
+  const isFav = item => { const c = D.settings.get('foodlib:' + item.key); return !!(c && !c.deleted && c.data.fav); };
+  const row = (item, isRecipe) => {
+    const per = isRecipe ? item.per : item.per100;
+    return h('div', { class: 'nu-it' + (isRecipe ? ' rec' : '') },
+      h('button', { type: 'button', class: 'nu-it-m', onclick: () => askQty(item, isRecipe) },
+        item.img ? h('img', { class: 'lib-th', src: item.img, alt: '', loading: 'lazy' }) : h('span', { class: 'lib-th' }),
+        h('div', { class: 'lib-tx' }, h('b', {}, item.name), h('small', {}, isRecipe ? `${item.portions} portion${item.portions > 1 ? 's' : ''}` : item.brand || '')),
+        h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(per.kcal, 0)), h('small', {}, isRecipe ? 'kcal / portion' : 'kcal / 100 g'), macroBar(per))),
+      isRecipe ? '' : h('button', { type: 'button', class: 'nu-fav' + (isFav(item) ? ' on' : ''), 'aria-label': 'Favori', onclick: () => toggleFav(item) }, SVG(IC.star)),
+      h('button', { type: 'button', class: 'nu-add', 'aria-label': 'Ajouter', onclick: () => isRecipe ? log(item, 1, true) : askQty(item) }, SVG(IC.plus)));
+  };
+  const runSearch = async v => { q = v.trim(); if (!q) { res = null; return draw(); } busy = true; draw();
+    const t0 = q.toLowerCase(), local = foodLib().map(x => x.item).filter(x => x.name.toLowerCase().includes(t0));
+    try { const r = await offSearch(q); res = [...local, ...r.filter(x => !local.some(l => l.key === x.key))]; } catch (e) { res = local; msg(navigator.onLine === false ? 'Hors ligne : seulement tes aliments déjà utilisés' : e.message); }
+    busy = false; draw(); };
+  const typeCode = () => sheet('Code-barres', '', '', async v => {
+    const code = String(v || '').replace(/\D/g, ''); if (code.length < 8) return msg('Code-barres invalide');
+    try { askQty(await offBarcode(code)); } catch (e) { msg(e.message); } }, { text: true, ph: 'Les chiffres sous le code-barres', hint: 'Tape les chiffres écrits sous le code-barres du produit.' });
+  const scan = () => scanBarcode(async code => { try { askQty(await offBarcode(code)); } catch (e) { msg(e.message + ' (' + code + ')'); } }, typeCode);
+  function draw() {
+    const fl = foodLib(), body = h('div', { class: 'nu-list' });
+    if (res !== null || busy) {
+      body.append(h('div', { class: 'fo-k row-k' }, h('span', {}, busy ? 'Je cherche…' : `Résultats pour « ${q} »`), h('button', { type: 'button', class: 'lnk', onclick: () => { res = null; q = ''; draw(); } }, 'Fermer')));
+      if (!busy && !res.length) body.append(emptyState(IC.search, 'Rien trouvé', 'Essaie un autre mot, ou ajoute-le en saisie rapide.'));
+      (res || []).forEach(x => body.append(row(x)));
+    } else if (tab === 3) {
+      body.append(h('button', { type: 'button', class: 'nu-dash', onclick: () => recipeEditor(null, () => draw()) }, '+ Créer une recette'));
+      const rs = recipes(); if (!rs.length) body.append(emptyState(IC.book, 'Aucune recette', 'Je rangerai tes recettes ici, de A à Z.'));
+      rs.forEach(r => body.append(row({ key: 'recipe:' + r.id, name: r.name, portions: r.portions, per: recipePer(r), img: r.img || '' }, true)));
+    } else {
+      const list = tab === 0 ? fl.filter(x => x.n > 1).sort((a, b) => ((b.hours || {})[hh] || 0) - ((a.hours || {})[hh] || 0) || b.n - a.n)
+        : tab === 1 ? fl.slice().sort((a, b) => b.last - a.last) : fl.filter(x => x.fav).sort((a, b) => a.item.name.localeCompare(b.item.name, 'fr'));
+      if (!list.length) body.append(tab === 0 ? emptyState(IC.bars, 'Rien de fréquent', 'Ce que tu notes souvent reviendra ici, rangé pour chaque moment de la journée.')
+        : tab === 1 ? emptyState(IC.clock, 'Rien de récent', 'Les aliments que tu notes apparaîtront ici.') : emptyState(IC.star, 'Aucun favori', 'Touche l’étoile d’un aliment pour le retrouver ici.'));
+      list.slice(0, 40).forEach(x => body.append(row(x.item)));
+    }
+    const sIn = h('input', { type: 'search', placeholder: 'Chercher', value: q, enterkeyhint: 'search', onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); sIn.blur(); runSearch(sIn.value); } } });
+    ov.replaceChildren(h('div', { class: 'f-in' },
+      h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'),
+        pick ? h('div', { class: 'f-title' }, 'Ingrédient') : h('button', { type: 'button', class: 'nu-hour', onclick: () => actions('Moment du repas', Array.from({ length: 24 }, (_, k) => [`${k}h`, () => { hh = k; draw(); }])) }, h('b', { class: 'num' }, `${hh}H`), SVG('<path d="M6 9l6 6 6-6"/>')),
+        circBtn('chev', () => { ov.close(); render(); }, 'Terminé')),
+      pick ? '' : h('div', { class: 'ctabs' }, ['Fréquents', 'Récents', 'Favoris', 'Mes recettes'].map((t, k) => h('button', { type: 'button', class: k === tab ? 'on' : '', onclick: () => { tab = k; res = null; draw(); } }, t))),
+      body,
+      h('div', { class: 'nu-bar' }, h('label', { class: 'nu-s' }, SVG(IC.search), sIn),
+        h('button', { type: 'button', class: 'nu-b nu-scan', 'aria-label': 'Code-barres', onclick: scan }, SVG(IC.scan)),
+        h('button', { type: 'button', class: 'nu-b', 'aria-label': 'Saisie rapide', onclick: () => quickAdd(d, hh, pick ? (item, g) => { ov.close(); pick(item, g); } : null, () => draw()) }, SVG(IC.bolt)))));
+    const done = ov.querySelector('.pg-bar > .circ:last-child'); done.replaceChildren(SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'));
+  }
+  draw();
+}
+// saisie rapide : des calories (et macros si tu les connais), sans chercher d'aliment
+function quickAdd(d, hh, pick, onDone) {
+  const ov = overlay('flow'), v = { name: '', kcal: '', P: '', C: '', L: '', F: '', salt: '', sugar: '' }, extra = ['F', 'salt', 'sugar'];
+  const inp = (k, cls, ph) => h('input', { class: cls || '', inputmode: 'decimal', placeholder: ph || '—', value: v[k], oninput: e => { v[k] = e.target.value; } });
+  const draw = () => ov.replaceChildren(h('div', { class: 'f-in qa' },
+    h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Rapide'), h('span', { class: 'circ-ph' })),
+    h('div', { class: 'fo-k' }, 'Nom'), h('input', { class: 'qa-name', placeholder: 'Facultatif — part de gâteau, apéro…', value: v.name, oninput: e => { v.name = e.target.value; } }),
+    h('div', { class: 'fo-k' }, 'Énergie'), h('label', { class: 'qa-k' }, inp('kcal'), h('span', {}, 'kcal')),
+    h('div', { class: 'fo-k' }, 'Macros, si tu les connais'),
+    h('div', { class: 'qa-m' }, [['P', 'Protéines', 'p'], ['C', 'Glucides', 'c'], ['L', 'Lipides', 'l']].map(([k, t, c]) => h('div', {}, h('label', { class: 'qa-b ' + c }, inp(k), h('span', {}, 'g')), h('small', {}, t)))),
+    h('div', { class: 'fo-k' }, 'Autres nutriments'),
+    ...extra.map(k => h('div', { class: 'qa-r' }, h('label', {}, h('span', {}, NUT.find(x => x[0] === k)[1]), inp(k), h('small', {}, NUT.find(x => x[0] === k)[2])),
+      h('button', { type: 'button', class: 'ib', 'aria-label': 'Retirer', onclick: () => { extra.splice(extra.indexOf(k), 1); delete v[k]; draw(); } }, SVG(I.close)))),
+    h('button', { type: 'button', class: 'nu-dash', onclick: () => actions('Ajouter un nutriment', NUT.slice(4).filter(x => !extra.includes(x[0])).map(([k, t]) => [t, () => { extra.push(k); v[k] = ''; draw(); }])) }, '+ Ajouter un nutriment'),
+    h('div', { class: 'f-foot' }, cta('Ajouter', async () => {
+      const kcal = num(v.kcal), P = num(v.P) || 0, C = num(v.C) || 0, L = num(v.L) || 0, k = kcal ?? (P || C || L ? 4 * P + 4 * C + 9 * L : null);
+      if (!k || k < 0 || k > 10000) return msg('Indique les calories (ou au moins une macro)');
+      const vals = Object.fromEntries(NK.map(n => [n, n === 'kcal' ? k : num(v[n]) || 0])), name = v.name.trim() || 'Rapide';
+      if (pick) { ov.close(); return pick({ key: 'quick:' + uid(), name, per100: vals }, 100); }
+      const cur = foodDoc(d); await saveFood(d, { ...cur, fast: false, entries: [...cur.entries, { id: uid(), h: hh, key: 'quick', name, ...Object.fromEntries(NK.map(n => [n, r1(vals[n])])) }] });
+      ov.close(); msg(`${name} ajouté · ${fmt(k, 0)} kcal`); onDone && onDone(); render();
+    }))));
+  draw();
+}
+
+/* ====== recettes : un plat complet, ajouté d'un geste ====== */
+function recipesView() {
+  const ov = overlay('flow');
+  const draw = () => ov.replaceChildren(h('div', { class: 'f-in' },
+    h('div', { class: 'pg-bar' }, circBtn('close', () => { ov.close(); render(); }, 'Fermer'), h('div', { class: 'f-title' }, 'Mes recettes'), h('span', { class: 'circ-ph' })),
+    h('button', { type: 'button', class: 'nu-dash', onclick: () => recipeEditor(null, draw) }, '+ Créer une recette'),
+    recipes().length ? '' : emptyState(IC.book, 'Aucune recette', 'Je rangerai tes recettes ici, de A à Z.'),
+    ...recipes().map(r => { const per = recipePer(r); return h('button', { type: 'button', class: 'nu-it-m card-r', onclick: () => recipeEditor(r, draw) },
+      h('div', { class: 'lib-tx' }, h('b', {}, r.name), h('small', {}, `${r.portions} portion${r.portions > 1 ? 's' : ''} · ${r.items.length} ingrédient${r.items.length > 1 ? 's' : ''}`)),
+      h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(per.kcal, 0)), h('small', {}, 'kcal / portion'), macroBar(per))); })));
+  draw();
+}
+function recipeEditor(r, onDone) {
+  const ov = overlay('flow'), R = r ? JSON.parse(JSON.stringify(r)) : { id: uid(), name: '', portions: 1, items: [] };
+  const draw = () => { const per = recipePer(R), tot = totals(R.items.map(i => scale(i.per100, i.g)));
+    ov.replaceChildren(h('div', { class: 'f-in' },
+      h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, r ? 'Ma recette' : 'Nouvelle recette'), h('span', { class: 'circ-ph' })),
+      h('div', { class: 'fo-k' }, 'Nom'), h('input', { class: 'qa-name', placeholder: 'ex : Bowl poulet riz', value: R.name, oninput: e => { R.name = e.target.value; } }),
+      h('div', { class: 'rows' }, h('div', { class: 'row' }, h('div', {}, h('b', {}, 'Portions'), h('small', {}, 'combien de fois tu manges ce plat')), h('label', { class: 'slant' }, h('input', { inputmode: 'decimal', value: String(R.portions), oninput: e => { const v = num(e.target.value); if (v && v > 0 && v <= 50) { R.portions = v; } }, onchange: draw })))),
+      h('div', { class: 'nu-sum sm' }, h('div', { class: 'ns-k' }, h('div', {}, h('b', { class: 'num teal big' }, fmt(per.kcal, 0)), h('small', {}, ' kcal / portion')), h('small', {}, `${fmt(tot.kcal, 0)} kcal en tout`)), macroBar(per)),
+      h('div', { class: 'fo-k' }, 'Ingrédients'),
+      ...R.items.map((i, k) => h('button', { type: 'button', class: 'nu-e', onclick: () => actions(i.name, [
+        ['Changer la quantité', () => sheet(i.name, String(i.g), 'g', v => { if (v) { i.g = v; draw(); } }, { min: 1, max: 10000 })],
+        ['Retirer', () => { R.items.splice(k, 1); draw(); }, 'danger']]) },
+        h('div', { class: 'lib-tx' }, h('b', {}, i.name), h('small', {}, `${fmt(i.g, 0)} g`)), h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(scale(i.per100, i.g).kcal, 0)), h('small', {}, 'kcal')))),
+      h('button', { type: 'button', class: 'nu-dash', onclick: () => addMeal(today(), null, (item, g) => { R.items.push({ key: item.key, name: item.name, g, per100: item.per100 }); draw(); }) }, '+ Ajouter un ingrédient'),
+      h('div', { class: 'f-foot' }, cta('Enregistrer la recette', async () => {
+        if (!R.name.trim()) return msg('Donne un nom à ta recette'); if (!R.items.length) return msg('Ajoute au moins un ingrédient');
+        await putDoc('settings', 'recipe:' + R.id, { name: R.name.trim().slice(0, 80), portions: R.portions, items: R.items }); ov.close(); onDone && onDone(); }),
+        r ? cta('Supprimer la recette', () => { if (confirm(`Supprimer « ${r.name} » ? Les repas déjà notés restent.`)) delDoc('settings', 'recipe:' + r.id).then(() => { ov.close(); onDone && onDone(); }); }, 'ghost danger') : '')));
+  };
+  draw();
 }
 
 /* ====== navigation : Aujourd'hui · Musculation · Profil ====== */
 const OLD = { ...VIEWS }; const VIEW_WEIGHT_OLD = OLD.weight[1];
 for (const k of Object.keys(VIEWS)) delete VIEWS[k];
-Object.assign(VIEWS, { weight: ['Aujourd’hui', viewHome], workouts: ['Musculation', viewMuscu], profil: ['Profil', viewProfil], nutrition: ['Nutrition', OLD.nutrition[1]], progress: ['Progression', OLD.progress[1]], photos: ['Photos', OLD.photos[1]], sync: ['Synchro', OLD.sync[1]], library: ['Bibliothèque', viewLibrary] });
-const NAV = ['weight', 'workouts', 'profil'], PARENT = { progress: 'workouts', library: 'workouts', nutrition: 'profil', photos: 'profil', sync: 'profil' };
-const navIcon = k => k === 'weight' ? h('span', { class: 'cal' }, String(new Date().getDate())) : SVG(k === 'workouts' ? I.dumb : I.user);
+Object.assign(VIEWS, { weight: ['Aujourd’hui', viewHome], workouts: ['Musculation', viewMuscu], profil: ['Profil', viewProfil], nutrition: ['Nutrition', viewNutri], steps: ['Calories selon les pas', OLD.nutrition[1]], progress: ['Progression', OLD.progress[1]], photos: ['Photos', OLD.photos[1]], sync: ['Synchro', OLD.sync[1]], library: ['Bibliothèque', viewLibrary] });
+const NAV = ['weight', 'nutrition', 'workouts', 'profil'], PARENT = { progress: 'workouts', library: 'workouts', steps: 'profil', photos: 'profil', sync: 'profil' };
+const navIcon = k => k === 'weight' ? h('span', { class: 'cal' }, String(new Date().getDate())) : SVG(k === 'workouts' ? I.dumb : k === 'nutrition' ? '<path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5M17 3c-2 2-2 6 0 8v10"/>' : I.user);
 render = function () {
   SYNC.stale = false; FORM_DIRTY = false;
   if (!VIEWS[tab]) tab = 'weight';
@@ -1176,7 +1564,7 @@ render = function () {
   const app = document.getElementById('app'), view = VIEWS[tab][1]();
   const h2 = view.querySelector(':scope > h2'); if (h2 && tab !== 'weight') h2.remove();
   document.body.dataset.view = tab; document.body.classList.toggle('focus', tab === 'workouts' && ((!!draft && !draft.list) || !!PED));
-  app.replaceChildren(tab === 'weight' || document.body.classList.contains('focus') ? '' : h('div', { class: 'pg-head' }, NAV.includes(tab) ? h('span', { class: 'circ-ph' }) : circBtn('back', () => { location.hash = PARENT[tab]; }, 'Retour'), h('div', { class: 'f-title' }, VIEWS[tab][0]), h('span', { class: 'circ-ph' })), view);
+  app.replaceChildren(tab === 'weight' || tab === 'nutrition' || tab === 'workouts' || document.body.classList.contains('focus') ? '' : h('div', { class: 'pg-head' }, NAV.includes(tab) ? h('span', { class: 'circ-ph' }) : circBtn('back', () => { location.hash = PARENT[tab]; }, 'Retour'), h('div', { class: 'f-title' }, VIEWS[tab][0]), h('span', { class: 'circ-ph' })), view);
   app.querySelectorAll('table.stack').forEach(t => { const hs = [...t.querySelectorAll('thead th')].map(x => x.textContent);
     t.querySelectorAll('tbody tr').forEach(r => [...r.cells].forEach((c, i) => { c.dataset.l = hs[i] || ''; })); });
   updateBadge();
@@ -1253,8 +1641,24 @@ setInterval(() => { if (draft || PED) saveWip(); }, 3000);   // les molettes cha
 
 // attend qu'une synchro complète soit finie (celle lancée par initApp peut déjà tourner)
 async function syncDone() { const z = ms => new Promise(r => setTimeout(r, ms)); while (SYNC.running) await z(150); await syncNow(); while (SYNC.running) await z(150); }
+// Appareil neuf (par ex. l'app ajoutée à l'écran d'accueil de l'iPhone, qui a son propre stockage, séparé de Safari) :
+// je demande d'abord le code d'appairage pour tout récupérer depuis le PC, au lieu de repartir de zéro.
+function askPairing() {
+  return new Promise(done => {
+    const ov = overlay('flow'), inp = h('input', { class: 'qa-name', value: META.token || '', placeholder: 'ex : abcd-efgh', autocapitalize: 'off', autocomplete: 'off' });
+    const err = h('p', { class: 'note' });
+    const tryIt = async () => { META.token = inp.value.trim(); await saveMeta(); err.textContent = 'Je me connecte au PC…'; await syncDone();
+      if (SYNC.status === 'ok') { ov.close(); done(true); } else err.textContent = SYNC.status === 'auth' ? 'Code refusé : vérifie-le dans Synchro sur le PC.' : 'Le PC ne répond pas : même Wi-Fi, ./run.sh lancé ?'; };
+    ov.append(h('div', { class: 'f-in' }, h('div', { class: 'f-head' }, h('div', { class: 'f-top' }, h('span', { class: 'circ-ph' }), h('div', { class: 'f-title' }, 'Synchro'), h('span', { class: 'circ-ph' }))),
+      h('div', { class: 'ask' }, h('h3', { class: 'q' }, 'Je récupère tes données.'), h('p', { class: 'qs' }, 'Cet appareil est vide. Entre le code d’appairage affiché sur le PC (Profil › Synchronisation) : je reprends tout ce que tu avais.')),
+      inp, err, h('div', { class: 'f-foot' }, cta('Récupérer mes données', tryIt), cta('Plus tard', () => { ov.close(); done(false); }, 'ghost'))));
+    setTimeout(() => inp.focus(), 80);
+  });
+}
 initApp().then(async () => {
   await syncDone();
+  if (!META.lastSync && SYNC.status === 'auth') { if (!await askPairing()) return; }
+  if (!META.lastSync && SYNC.status !== 'ok') return;   // jamais synchronisé et PC injoignable : je ne lance pas les réglages à l'aveugle
   if (SYNC.status === 'ok' && live('workouts').length) await renameToLibrary();   // seulement à jour avec le PC, sinon au prochain lancement
   const p = coach(); if (p.nutriDone) return;
   const np = nutriDoc();

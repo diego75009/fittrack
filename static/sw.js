@@ -1,7 +1,7 @@
 // Service worker FitTrack : l'appli s'ouvre même sans réseau.
 // Réseau d'abord (toujours la dernière version quand le PC répond), cache en secours si hors ligne ou trop lent.
-const CACHE = 'fittrack-shell-v5';
-const SHELL = ['/', '/media.js', '/coach.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png'];
+const CACHE = 'fittrack-shell-v8';
+const SHELL = ['/', '/media.js', '/zxing-browser.min.js', '/coach.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
