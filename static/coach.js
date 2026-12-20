@@ -1187,6 +1187,96 @@ function libraryGrid(onMuscle) {
     h('button', { type: 'button', class: 'mt', onclick: () => onMuscle('Mes exos') }, h('div', { class: 'mt-i mine' }, 'Mes exos'), h('b', {}, 'Mes exos'), h('small', {}, `${counts('Mes exos')} exercice${counts('Mes exos') > 1 ? 's' : ''}`)));
 }
 
+/* ====== Musculation : la séance du jour, son récap, le programme de la semaine ====== */
+let RECAP = null, WEEK = false;
+const dow0 = d => (new Date(d + 'T00:00:00').getDay() + 6) % 7;   // 0 = lundi
+const weekMon = d => addDays(d, -dow0(d));
+const progMain = (n, e) => { const r = ((progMeta(n) || {}).ex || {})[e] || {}; const m = r.muscle || libMuscle(e) || muscleOf(e); return m === 'Dos' ? 'Dorsaux' : m; };
+function progStats(names) {
+  const per = {}, sec = new Set(); let sets = 0, exs = 0;
+  names.forEach(n => progExs(n).forEach(e => { exs++; sets += e.sets.length; const m = progMain(n, e.name); if (m) per[m] = (per[m] || 0) + e.sets.length;
+    const i = exoInfo(e.name); secOf(e.name, m, i && i.type === 'p').forEach(x => sec.add(x)); }));
+  const mains = Object.keys(per).sort((a, b) => per[b] - per[a]);
+  return { sets, exs, per, mains, secs: [...sec].filter(m => !per[m]), muscles: new Set([...mains, ...sec]).size };
+}
+const doneOn = (n, from, to) => S.workouts.some(w => w.name === n && w.date >= from && w.date <= (to || from));
+const listFr = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1];
+// progression sur 3 mois : 1RM estimé de la 1re séance contre la dernière, sur 90 jours
+function exProg(name) {
+  const lo = addDays(today(), -90), ss = sessionsOf(name).filter(s => s.date >= lo);
+  if (ss.length < 2) return null;
+  const a = ss[0].est, b = ss[ss.length - 1].est; return { pct: (b / a - 1) * 100, n: ss.length, from: a, to: b };
+}
+function progCard(items) {
+  const ps = items.map(exProg).filter(Boolean), avg = ps.length ? mean(ps.map(x => x.pct)) : null;
+  return h('button', { type: 'button', class: 'mt-card', onclick: () => { location.hash = 'progress'; } }, h('div', {}, h('b', {}, 'Progression'), h('small', {}, '3 mois')),
+    avg === null ? h('span', { class: 'muted' }, 'Pas encore assez de séances') : h('span', { class: 'mt-pct ' + (avg >= 0 ? 'g' : 'o') }, `${avg >= 0 ? '+' : '−'}${fmt(Math.abs(avg), 1)} %`, h('small', {}, ' 1RM estimé')));
+}
+const figs = st => h('div', { class: 'pg-figs' }, figSVG('front', st.mains, st.secs), figSVG('back', st.mains, st.secs));
+const goBtn = (t, fn) => h('button', { type: 'button', class: 'go-btn', onclick: fn }, SVG('<path d="M8 5l11 7-11 7z"/>'), t);
+function muscuToday() {
+  const d = today(), progs = progList(), todays = progs.filter(n => (progMeta(n) || {}).day === dow0(d));
+  const w = h('div', { class: 'mtd' });
+  w.append(h('div', { class: 'pg-bar' }, h('button', { type: 'button', class: 'circ', 'aria-label': 'Bibliothèque d’exercices', onclick: () => { location.hash = 'library'; } }, SVG(IC.shelf)),
+    h('div', { class: 'f-title' }, 'Musculation'), circBtn('info', openSources, 'Mes sources')));
+  if (todays.length) todays.forEach(n => {
+    const st = progStats([n]), done = doneOn(n, d);
+    w.append(h('section', { class: 'mt-hero' }, h('button', { type: 'button', class: 'mt-hero-b', onclick: () => { RECAP = n; render(); scrollTo(0, 0); } },
+      h('div', { class: 'pg-k' }, `${DAYS[dow0(d)]} · ${st.sets} séries`), h('div', { class: 'pg-title' }, n), figs(st), done ? h('span', { class: 'stamp big' }, 'Fait') : '',
+      st.mains.length ? h('p', { class: 'mt-sum' }, listFr(st.mains.slice(0, 2).map((m, i) => i ? m.toLowerCase() : m))) : '',
+      h('div', { class: 'mt-stats' }, `${st.exs} exercices · ${st.muscles} muscles · ${st.sets} séries`)),
+      goBtn(done ? 'Refaire la séance' : 'Démarrer la séance', () => startProg(n))));
+  });
+  else w.append(h('section', { class: 'mt-hero' }, h('div', { class: 'pg-title' }, 'Séance libre'), h('div', { class: 'mt-free' }, figSVG('front', [], [])), h('div', { class: 'mt-stats' }, 'Sans programme'),
+    goBtn('Démarrer la séance', () => { draft = newDraft(); draft.name = 'Séance libre'; render(); })));
+  const all = progs.flatMap(n => progExs(n).map(e => e.name));
+  w.append(progCard([...new Set(all)]),
+    h('button', { type: 'button', class: 'mt-card', onclick: () => { WEEK = true; render(); scrollTo(0, 0); } }, h('div', {}, h('b', {}, 'Mon programme'), h('small', {}, `${progs.length} séance${progs.length > 1 ? 's' : ''} · la semaine`)), weekDots()),
+    h('div', { class: 'mu-actions' }, cta('+ Nouvelle séance', newProgramsFlow, 'ghost'), cta('+ Séance libre', () => { draft = newDraft(); render(); }, 'ghost')));
+  const hist = muscuHome().querySelector('details.fold'); if (hist) w.append(hist);
+  return w;
+}
+function weekDots() {
+  const mon = weekMon(today()), box = h('span', { class: 'wk-dots' });
+  for (let i = 0; i < 7; i++) { const d = addDays(mon, i), any = S.workouts.some(w => w.date === d), planned = progList().some(n => (progMeta(n) || {}).day === i);
+    box.append(h('i', { class: any ? 'on' : planned ? 'pl' : '' })); }
+  return box;
+}
+function programRecap(n) {
+  const progs = progList(), pos = progs.indexOf(n), m = progMeta(n) || {}, st = progStats([n]), exs = progExs(n), w = h('div', { class: 'mtd recap' });
+  w.append(h('div', { class: 'pg-bar' }, h('div', { class: 'pe-l' }, circBtn('back', () => { RECAP = null; render(); }, 'Retour'), h('div', { class: 'f-title trunc' }, n)),
+    h('div', { class: 'pill' }, h('button', { type: 'button', 'aria-label': 'Options', onclick: () => actions(n, [['Modifier la séance', () => { RECAP = null; openProgram(n); }],
+        ['Supprimer', () => { if (confirm(`Supprimer « ${n} » ? Tes séances passées restent dans l’historique.`)) { RECAP = null; deleteProg(n); } }, 'danger']]) }, SVG('<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>', 'dots')),
+      h('button', { type: 'button', 'aria-label': 'Séance précédente', disabled: pos <= 0, onclick: () => { RECAP = progs[pos - 1]; render(); } }, SVG('<path d="M6 15l6-6 6 6"/>')),
+      h('button', { type: 'button', 'aria-label': 'Séance suivante', disabled: pos >= progs.length - 1, onclick: () => { RECAP = progs[pos + 1]; render(); } }, SVG('<path d="M6 9l6 6 6-6"/>')))));
+  w.append(h('section', { class: 'mt-hero' }, h('div', { class: 'pg-k' }, (m.day != null ? DAYS[m.day] + ' · ' : '') + `${st.sets} séries`), h('div', { class: 'pg-title' }, n), figs(st),
+    (m.day != null ? doneOn(n, addDays(weekMon(today()), m.day)) : doneOn(n, weekMon(today()), today())) ? h('span', { class: 'stamp big' }, 'Fait') : '',
+    st.mains.length ? h('p', { class: 'mt-sum' }, listFr(st.mains.slice(0, 2).map((x, i) => i ? x.toLowerCase() : x))) : '',
+    h('div', { class: 'mt-stats' }, `${st.exs} exercices · ${st.muscles} muscles · ${st.sets} séries`)));
+  w.append(progCard(exs.map(e => e.name)), h('div', { class: 'fo-k' }, 'Exercices · progression 3 mois'));
+  exs.forEach(e => { const im = exoImgs(e.name), p = exProg(e.name), info = exoInfo(e.name);
+    w.append(h('button', { type: 'button', class: 'mt-ex', onclick: () => exoDetail(e.name) },
+      h('div', { class: 'mt-ex-i', style: im.length ? `background-image:url(/exo/${im[0]})` : '' }, info && !info.mine ? h('span', { class: 'mt-star' }, '★') : ''),
+      h('div', { class: 'mt-ex-t' }, h('b', {}, e.name), h('small', {}, progMain(n, e.name) || ''), h('span', { class: 'mt-chip' }, `${e.sets.length} série${e.sets.length > 1 ? 's' : ''}`),
+        h('div', { class: 'mt-ex-p' }, p ? [h('b', { class: p.pct >= 0 ? 'g' : 'o' }, `${p.pct >= 0 ? '+' : '−'}${fmt(Math.abs(p.pct), 1)} %`), ` · ${fmt(p.from, 1)} → ${fmt(p.to, 1)} kg (1RM estimé, ${p.n} séances)`] : 'Pas encore assez de séances')))); });
+  if (!exs.length) w.append(h('p', { class: 'note' }, 'Aucun exercice : modifie la séance pour en ajouter.'));
+  w.append(h('div', { class: 'go-sticky' }, goBtn('Démarrer la séance', () => { RECAP = null; startProg(n); })));
+  return w;
+}
+function weekView() {
+  const progs = progList(), st = progStats(progs), mon = weekMon(today()), w = h('div', { class: 'mtd week' });
+  const lvl = (coach().sessions || 0) >= 5 || st.sets >= 110 ? 'Avancé' : st.sets >= 60 ? 'Intermédiaire' : 'Débutant';
+  w.append(h('div', { class: 'pg-bar' }, circBtn('back', () => { WEEK = false; render(); }, 'Retour'), h('div', { class: 'f-title' }, 'Mon programme'), h('span', { class: 'circ-ph' })),
+    h('section', { class: 'mt-hero' }, figs(st), h('p', { class: 'mt-sum' }, lvl), h('div', { class: 'mt-stats' }, `${progs.length} séances · ${st.muscles} muscles · ${st.sets} séries`)),
+    progCard([...new Set(progs.flatMap(n => progExs(n).map(e => e.name)))]));
+  progs.forEach(n => { const m = progMeta(n) || {}, s = progStats([n]), day = m.day, done = day != null ? doneOn(n, addDays(mon, day)) : doneOn(n, mon, today());
+    w.append(h('div', { class: 'wk-card' }, h('button', { type: 'button', class: 'wk-main', onclick: () => { WEEK = false; RECAP = n; render(); scrollTo(0, 0); } },
+      h('div', { class: 'wk-fig' }, figSVG(s.mains.some(x => sideOf(x) === 'back') && !s.mains.some(x => sideOf(x) === 'front') ? 'back' : 'front', s.mains, s.secs)),
+      h('small', {}, day != null ? DAYS[day] : 'Sans jour'), h('b', {}, n), h('span', {}, `${s.sets} séries`), h('span', { class: 'stamp ' + (done ? '' : 'no') }, done ? 'Fait' : 'Pas fait')),
+      h('button', { type: 'button', class: 'mu-go', 'aria-label': 'Démarrer', onclick: () => { WEEK = false; startProg(n); } }, SVG('<path d="M8 5l11 7-11 7z"/>')))); });
+  return w;
+}
+
 function viewMuscu() {
   const p = coach();
   if (!p.trainDone && !document.querySelector('.ov')) setTimeout(() => trainingConcept(() => recordFlow(render, 2), () => saveCoach({ ...coach(), trainDone: true })), 0);
@@ -1194,7 +1284,10 @@ function viewMuscu() {
   if (rdraft) { const w = routineEditor(); w.classList.add('mu', 'redit');
     const add = cta('+ Ajouter depuis la bibliothèque', () => pickExos(es => { rdraft.exercises = rdraft.exercises.filter(e => e.name.trim()); es.forEach(e => rdraft.exercises.push({ name: e.name, sets: [1, 2, 3].map(() => ({ weight: null, reps: null })) })); render(); }));
     const t = w.querySelector('.card') || w.lastChild; t.parentNode.insertBefore(add, t); return w; }
-  return draft ? (draft.list ? sessionView() : focusView()) : muscuHome();
+  if (draft) return draft.list ? sessionView() : focusView();
+  if (RECAP && progList().includes(RECAP)) return programRecap(RECAP);
+  if (WEEK) return weekView();
+  RECAP = null; return muscuToday();
 }
 
 /* ====== Nutrition : journal des repas, Open Food Facts, recettes ======
@@ -1471,7 +1564,7 @@ render = function () {
   const app = document.getElementById('app'), view = VIEWS[tab][1]();
   const h2 = view.querySelector(':scope > h2'); if (h2 && tab !== 'weight') h2.remove();
   document.body.dataset.view = tab; document.body.classList.toggle('focus', tab === 'workouts' && ((!!draft && !draft.list) || !!PED));
-  app.replaceChildren(tab === 'weight' || tab === 'nutrition' || document.body.classList.contains('focus') ? '' : h('div', { class: 'pg-head' }, NAV.includes(tab) ? h('span', { class: 'circ-ph' }) : circBtn('back', () => { location.hash = PARENT[tab]; }, 'Retour'), h('div', { class: 'f-title' }, VIEWS[tab][0]), h('span', { class: 'circ-ph' })), view);
+  app.replaceChildren(tab === 'weight' || tab === 'nutrition' || tab === 'workouts' || document.body.classList.contains('focus') ? '' : h('div', { class: 'pg-head' }, NAV.includes(tab) ? h('span', { class: 'circ-ph' }) : circBtn('back', () => { location.hash = PARENT[tab]; }, 'Retour'), h('div', { class: 'f-title' }, VIEWS[tab][0]), h('span', { class: 'circ-ph' })), view);
   app.querySelectorAll('table.stack').forEach(t => { const hs = [...t.querySelectorAll('thead th')].map(x => x.textContent);
     t.querySelectorAll('tbody tr').forEach(r => [...r.cells].forEach((c, i) => { c.dataset.l = hs[i] || ''; })); });
   updateBadge();
