@@ -114,7 +114,6 @@ function viewNutri() {
     const sec = h('section', { class: 'nu-meal gb ' + NCOL[gi++ % NCOL.length] }); w.append(sec);
     sec.append(h('div', { class: 'nu-h' }, h('b', { class: 'num' }, `${hh}h`), h('span', {}, `${fmt(tt.kcal, 0)} kcal`), h('button', { type: 'button', class: 'lnk', onclick: () => addMeal(d, +hh) }, '+ Ajouter')));
     es.forEach(e => sec.append(h('button', { type: 'button', class: 'nu-e', onclick: () => editEntry(d, e) },
-      e.img ? h('img', { class: 'lib-th', src: e.img, alt: '', loading: 'lazy' }) : h('span', { class: 'lib-th' }),
       h('div', { class: 'lib-tx' }, h('b', {}, e.name), h('small', {}, e.portions ? `${fmt(e.portions, 2)} portion${e.portions > 1 ? 's' : ''}` : e.g ? `${fmt(e.g, 0)} g` : 'saisie rapide')),
       h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(e.kcal, 0)), h('small', {}, 'kcal'), macroBar(e)))));
   });
