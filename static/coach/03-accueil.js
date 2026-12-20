@@ -86,7 +86,7 @@ function coachPoint() {
     case 'up':
       if (r < -0.25) return P(k, 'Ton poids baisse : on ne touche à rien.');
       if (r <= 0.25) return P(k + PALIER, 'Ton poids stagne : je remonte d’un palier.');
-      if (m && k + PALIER >= m) return P(k - PALIER, `Ton poids monte à 200 kcal de ta maintenance optimisée : ta maintenance est le palier d’avant, ${k - PALIER} kcal.`, { maint: k - PALIER, phase: 'maint' });
+      if (m && k + PALIER >= m) return P(k - 2 * PALIER, `Ton poids remonte près de ta maintenance optimisée : elle était le palier d’avant, ${k - PALIER} kcal. La remontée est finie : la descente reprend à ${k - 2 * PALIER} kcal.`, { maint: k - PALIER, phase: 'cut' });
       return P(k, 'Ton poids monte : je ne touche à rien jusqu’à ce qu’il stagne.');
     case 'reverse':
       if (r <= 0.25) return P(k + PALIER, r < -0.25 ? 'Ton poids baisse : je comble le déficit d’un palier de plus.' : 'Ton poids stagne : je comble le déficit d’un palier de plus.');
@@ -151,29 +151,29 @@ function compareDay(d) {
 const ignoredW = d => { const ig = coach().ignore; return !!(ig && d >= ig.from && (!ig.until || d <= ig.until)); };
 const PH_GUIDE = {
   up: { cta: 'Remonter mes calories', head: ['Tu ', ['remontes vers ta maintenance'], ' optimisée, 200 kcal à la fois.'],
-    small: 'C’est la phase qui suit une descente : tu remontes pour récupérer. Une fois ton palier retrouvé, la descente pourra reprendre, et ce cycle peut se répéter autant qu’il le faut.',
+    small: 'Avec le protocole de la Pré-préparation. Quand ton palier l’a rejointe, la descente peut reprendre — et ce cycle peut se répéter autant qu’il faut.',
     rules: [['baisse', 'on ne touche à rien'], ['stagne', '+200 kcal'], ['monte', [['Je ne touche à rien'], ' jusqu’à ce que ton poids stagne, sauf à 200 kcal près de ta maintenance optimisée : là, ', ['ta maintenance est le palier d’avant']]]],
-    after: ['Une fois ta maintenance retrouvée, ', ['tu passes en Maintenance'], ' le temps de récupérer. Quand tu es prêt, tu peux ', ['reprendre une descente'], ' depuis ce nouveau palier.'] },
+    after: [['Ton poids remonte près de ta maintenance optimisée', 'La remontée est finie : la descente reprend.'], ['Tu as retrouvé la composition que tu voulais', 'Le régime inversé comble le déficit jusqu’à ta maintenance.'], ['Tu as besoin de souffler', 'Le Diet Break met tout en pause.']] },
   reverse: { cta: 'Commencer mon régime inversé', head: ['Tu ', ['combles le déficit'], ' jusqu’à ta maintenance, 200 kcal à la fois.'],
-    small: 'C’est la phase la plus délicate de la méthode : sois rigoureux sur tes calories, au plus près de ton objectif.',
+    small: 'C’est la phase la plus délicate de ma méthode : la rigueur alimentaire y est cruciale, évite au maximum l’à-peu-près sur le total.',
     rules: [['baisse', '+200 kcal'], ['stagne', '+200 kcal'], ['monte', [['Je ne touche à rien'], ' jusqu’à ce que ton poids stagne, sauf à 200 kcal près de ta maintenance optimisée : là, ', ['je te propose +200 pour vérifier'], ', encore et encore, jusqu’à ce que tu me dises que c’est ta maintenance.']]],
-    after: ['Quand tu me dis que c’est ta maintenance, ', ['tu passes en Maintenance'], ' : je ne corrige plus que si ton poids dérive.'] },
+    after: [['Ton poids remonte près de ta maintenance optimisée', 'Ta maintenance optimisée était le palier d’avant. Tu peux vivre là, ou prendre du poids.'], ['Tu as besoin de souffler', 'Le Diet Break met tout en pause.']] },
   cut: { cta: 'Commencer ma descente', head: ['Tu ', ['descends à ton rythme'], ', 0,5 à 1 % de ton poids par semaine.'],
     small: 'Tu pars de ta maintenance moins 200 kcal, et je ne descends d’un palier que quand ton poids stagne.',
     rules: [['baisse', 'on ne touche à rien'], ['stagne', '−200 kcal'], ['monte', '−200 kcal']],
-    after: ['Quand la fatigue s’installe ou que tu ne perds plus, ', ['remonte tes calories'], ', fais une ', ['Diet Break'], ' ou un ', ['Reset'], '.'] },
+    after: [['Tu es épuisé et tu ne perds plus', 'La remontée calorique te ramène vers ta maintenance, 200 kcal à la fois.'], ['Tu as retrouvé la composition que tu voulais', 'Le régime inversé comble le déficit jusqu’à ta maintenance.'], ['Tu as besoin de souffler', 'Le Diet Break met tout en pause.']] },
   search: { cta: 'Chercher ma maintenance', head: ['Tu cherches ', ['le plus haut apport'], ' avec lequel ton poids reste stable.'],
     small: 'Je monte par paliers de 200 kcal (50 g de glucides) tant que ton poids ne monte pas.',
     rules: [['baisse', '+200 kcal'], ['stagne', '+200 kcal'], ['monte', [['Ta maintenance optimisée est le palier d’avant'], ' : je te propose de passer en Maintenance.']]],
-    after: ['Une fois ta maintenance trouvée, ', ['tu y vis'], ', ou tu repars en descente ou en prise de masse à partir d’elle.'] },
+    after: [['Ton poids monte', 'Ta maintenance optimisée est le palier d’avant : tu peux vivre là.'], ['Tu veux perdre du gras', 'La descente part de ta maintenance moins 200 kcal.'], ['Tu veux prendre du poids', 'La prise de masse se fait à ta maintenance plus 200 kcal.']] },
   maint: { cta: 'Passer en maintenance', head: ['Tu vis à ', ['ta maintenance optimisée'], '.'],
     small: 'Tu manges au plus haut apport où ton poids reste stable. Je ne corrige que s’il dérive.',
     rules: [['baisse', '+200 kcal'], ['stagne', 'on ne touche à rien'], ['monte', '−200 kcal']],
-    after: ['Quand tu veux bouger, tu repars en ', ['descente'], ' ou en ', ['prise de masse'], ' à partir de ta maintenance.'] },
+    after: [['Tu veux perdre du gras', 'La descente part de ta maintenance moins 200 kcal.'], ['Tu veux prendre du poids', 'La prise de masse se fait à ta maintenance plus 200 kcal.']] },
   bulk: { cta: 'Commencer ma prise de masse', head: ['Tu prends du poids ', ['doucement'], ', 200 kcal au-dessus de ta maintenance.'],
     small: 'Sur 4 à 8 mois, avec un point tous les 28 jours.',
     rules: [['baisse', 'on ne touche à rien'], ['stagne', 'on ne touche à rien'], ['monte', 'on ne touche à rien : on fait le point tous les 28 jours']],
-    after: ['Au bout de 4 à 8 mois, ', ['tu finis ta prise de masse'], ' : une descente pour sécher, ou la maintenance.'] },
+    after: [['Tu as fini ta prise de masse (4 à 8 mois)', 'La descente part de ta maintenance moins 200 kcal.'], ['Tu veux garder ton poids', 'La maintenance te stabilise à ta maintenance optimisée.']] },
 };
 const rich = parts => parts.map(x => Array.isArray(x) ? h('b', {}, ...rich(x)) : x);
 function phaseSheet(target) {
@@ -200,7 +200,7 @@ function phaseSheet(target) {
       tab === 0 ? h('div', { class: 'cbox phs-rules' }, G.rules.map(([w, t]) => h('div', { class: 'phs-r' },
           h('span', { class: 'phs-w ' + w }, { baisse: '↓', stagne: '→', monte: '↑' }[w], ' Le poids ', w), h('span', { class: 'phs-t' }, ...(Array.isArray(t) ? rich(t) : [h('b', {}, t)])))),
         h('p', { class: 'cb-f' }, 'Un palier, c’est 200 kcal (par exemple +50 g de glucides). Après chaque changement, laisse passer quelques jours avant de juger : l’eau peut masquer la vraie tendance de ton poids.'))
-        : h('div', { class: 'cbox' }, h('p', { class: 'cb-f big' }, ...rich(G.after))),
+        : h('div', { class: 'cbox phs-after' }, G.after.map(([t, x]) => h('div', { class: 'phs-a' }, h('b', {}, t), h('p', {}, x)))),
       disclaimer('Je ne suis pas un dispositif médical : ces chiffres sont des estimations, pas un avis médical.'),
       h('div', { class: 'f-foot' }, cta(G.cta, async () => {
         const manual = M.P !== adv.P || M.L !== adv.L || M.F !== adv.F;
