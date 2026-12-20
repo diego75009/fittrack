@@ -107,16 +107,10 @@ function viewNutri() {
   w.append(h('div', { class: 'fo-k' }, 'Repas'));
   if (f.fast) w.append(h('p', { class: 'mp-say sm' }, 'Jour de jeûne. ', h('em', { class: 'teal' }, '0 kcal'), ' compté pour ce jour.'));
   else if (!f.entries.length) w.append(h('p', { class: 'mp-say sm' }, isToday ? `Rien de noté aujourd’hui. ${streakInfo().done ? 'Ta série est validée pour aujourd’hui.' : 'Ta série tient jusqu’à minuit.'}` : 'Rien de noté ce jour-là.'));
-  const byH = {}; f.entries.forEach(e => { (byH[e.h] = byH[e.h] || []).push(e); });
-  let gi = 0;
-  Object.keys(byH).sort((a, b) => a - b).forEach(hh => {
-    const es = byH[hh], tt = totals(es);
-    const sec = h('section', { class: 'nu-meal gb ' + NCOL[gi++ % NCOL.length] }); w.append(sec);
-    sec.append(h('div', { class: 'nu-h' }, h('b', { class: 'num' }, `${hh}h`), h('span', {}, `${fmt(tt.kcal, 0)} kcal`), h('button', { type: 'button', class: 'lnk', onclick: () => addMeal(d, +hh) }, '+ Ajouter')));
-    es.forEach(e => sec.append(h('button', { type: 'button', class: 'nu-e', onclick: () => editEntry(d, e) },
-      h('div', { class: 'lib-tx' }, h('b', {}, e.name), h('small', {}, e.portions ? `${fmt(e.portions, 2)} portion${e.portions > 1 ? 's' : ''}` : e.g ? `${fmt(e.g, 0)} g` : 'saisie rapide')),
-      h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(e.kcal, 0)), h('small', {}, 'kcal'), macroBar(e)))));
-  });
+  // une carte de couleur par aliment noté, dans l'ordre où tu les as ajoutés (l'heure n'est pas affichée)
+  f.entries.forEach((e, i) => w.append(h('button', { type: 'button', class: 'nu-e nu-card gb ' + NCOL[i % NCOL.length], onclick: () => editEntry(d, e) },
+    h('div', { class: 'lib-tx' }, h('b', {}, e.name), h('small', {}, e.portions ? `${fmt(e.portions, 2)} portion${e.portions > 1 ? 's' : ''}` : e.g ? `${fmt(e.g, 0)} g` : 'saisie rapide')),
+    h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(e.kcal, 0)), h('small', {}, 'kcal'), macroBar(e)))));
   w.append(cta('+ Ajouter un repas', () => addMeal(d), 'ghost gb c-teal'),
     cta('Reprendre une journée', () => copyDay(d), 'ghost gb c-gold'),
     cta(f.fast ? 'Annuler le jeûne' : 'Jour de jeûne', () => { if (!f.fast && f.entries.length && !confirm('Marquer ce jour en jeûne ? Les repas notés restent, mais le jour compte 0 kcal.')) return; saveFood(d, { ...f, fast: !f.fast }).then(render); }, 'ghost gb c-orange'));
@@ -135,7 +129,6 @@ function editEntry(d, e) {
   actions(e.name, [
     ...(e.portions ? [['Changer les portions', () => sheet('Portions', String(e.portions).replace('.', ','), 'portion', v => v && upd({ ...rescale(v), portions: v }), { min: 0.1, max: 50 })]]
       : e.g ? [['Changer la quantité', () => sheet('Quantité', String(e.g), 'g', v => v && upd({ ...rescale(v), g: v }), { min: 1, max: 5000 })]] : []),
-    ['Changer l’heure', () => actions('Heure', Array.from({ length: 24 }, (_, k) => [`${k}h`, () => upd({ h: k })]))],
     ['Supprimer', () => saveFood(d, { ...f, entries: f.entries.filter(x => x.id !== e.id) }).then(render), 'danger']]);
 }
 
@@ -192,7 +185,7 @@ function addMeal(d, hour, pick) {
     const sIn = h('input', { type: 'search', placeholder: 'Chercher', value: q, enterkeyhint: 'search', onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); sIn.blur(); runSearch(sIn.value); } } });
     ov.replaceChildren(h('div', { class: 'f-in' },
       h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'),
-        pick ? h('div', { class: 'f-title' }, 'Ingrédient') : h('button', { type: 'button', class: 'nu-hour', onclick: () => actions('Moment du repas', Array.from({ length: 24 }, (_, k) => [`${k}h`, () => { hh = k; draw(); }])) }, h('b', { class: 'num' }, `${hh}H`), SVG('<path d="M6 9l6 6 6-6"/>')),
+        h('div', { class: 'f-title' }, pick ? 'Ingrédient' : 'Ajouter'),
         circBtn('chev', () => { ov.close(); render(); }, 'Terminé')),
       pick ? '' : h('div', { class: 'ctabs' }, ['Fréquents', 'Récents', 'Favoris', 'Mes recettes'].map((t, k) => h('button', { type: 'button', class: k === tab ? 'on' : '', onclick: () => { tab = k; res = null; draw(); } }, t))),
       body,
