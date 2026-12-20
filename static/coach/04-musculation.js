@@ -135,7 +135,7 @@ function viewProfil() {
   const goTo = k => () => { location.hash = k; };
   w.append(h('div', { class: 'p-id' }, h('div', { class: 'avatar xl' }, initials(p.name)), h('div', {}, h('b', {}, p.name || 'Toi'), h('small', {}, phaseOf(p.phase)[1]))),
     h('h4', { class: 'p-h' }, 'Suivi'), h('div', { class: 'rows' }, row('Calories selon les pas', 'le détail du bonus de pas', goTo('steps')), row('Progression', 'tes exercices', goTo('progress')), row('Photos', 'avant / après', goTo('photos'))),
-    h('h4', { class: 'p-h' }, 'Alimentation'), h('div', { class: 'rows' }, row('Phase', phaseOf(p.phase)[1], phasePicker), row('Objectifs', `${kcalOf(p) || '–'} kcal · ${num(p.steps) || 15000} pas`, () => nutritionFlow(render, 4)),
+    h('h4', { class: 'p-h' }, 'Alimentation'), h('div', { class: 'rows' }, row('Phase', phaseOf(p.phase)[1], phaseHub), row('Objectifs', `${kcalOf(p) || '–'} kcal · ${num(p.steps) || 15000} pas`, () => nutritionFlow(render, 4)),
       row('Refaire mes réglages', 'les six étapes', () => nutritionFlow(render, 0)), row('Eau', `${fmt(num(p.water) || 2, 1)} L par jour`, () => sheet('Eau par jour', String(num(p.water) || 2).replace('.', ','), 'L', v => v && saveCoach({ ...coach(), water: v }).then(render), { min: 0.5, max: 8 })),
       row('Mon concept de l’alimentation', '', () => nutritionConcept())),
     h('h4', { class: 'p-h' }, 'Mes repères'), bodyMarks(),
