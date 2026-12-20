@@ -835,8 +835,8 @@ function focusView() {
       h('button', { type: 'button', class: 'circ', 'aria-label': 'Terminer la séance', onclick: () => { if (!doneN) return msg('Valide au moins une série'); if (!draft.name.trim()) draft.name = 'Séance libre'; saveSession(); } }, SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>')))));
   // vignettes des exercices
   const strip = h('div', { class: 'fo-strip' });
-  draft.exercises.forEach((e, i) => strip.append(h('button', { type: 'button', class: 'fo-th' + (i === draft.cur ? ' on' : '') + (exoImgs(e.name).length ? ' img' : ''), style: exoImgs(e.name).length ? `background-image:url(/exo/${exoImgs(e.name)[0]})` : null, onclick: () => { draft.cur = i; const k = e.sets.findIndex(t => !t.done); draft.curSet = k < 0 ? 0 : k; redraw(); } },
-    h('span', { class: 'th-n num' }, pad(i + 1)), h('span', { class: 'th-x' }, e.name || 'Exercice'), h('span', { class: 'th-b' }, e.sets.map(t => h('i', { class: t.done ? 'd' : '' }))))));
+  draft.exercises.forEach((e, i) => strip.append(h('button', { type: 'button', class: 'fo-th' + (i === draft.cur ? ' on' : '') + (exoImgs(e.name).length ? ' img' : ''), onclick: () => { draft.cur = i; const k = e.sets.findIndex(t => !t.done); draft.curSet = k < 0 ? 0 : k; redraw(); } },
+    exoImgs(e.name).length ? h('img', { class: 'th-img', src: '/exo/' + exoImgs(e.name)[0], alt: '' }) : '', h('span', { class: 'th-n num' }, pad(i + 1)), h('span', { class: 'th-x' }, e.name || 'Exercice'), h('span', { class: 'th-b' }, e.sets.map(t => h('i', { class: t.done ? 'd' : '' }))))));
   strip.append(h('button', { type: 'button', class: 'fo-th add', 'aria-label': 'Ajouter un exercice', onclick: () => pickExos(es => { es.forEach(e => draft.exercises.push({ name: e.name, sets: [1, 2, 3].map(() => ({ weight: '', reps: '', done: false })) })); draft.cur = draft.exercises.length - es.length; draft.curSet = 0; render(); }) }, '+'));
   w.append(strip);
   requestAnimationFrame(() => { const on = strip.querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); });
@@ -1263,7 +1263,7 @@ function programRecap(n) {
   w.append(progCard(exs.map(e => e.name)), h('div', { class: 'fo-k' }, 'Exercices · progression 3 mois'));
   exs.forEach(e => { const im = exoImgs(e.name), p = exProg(e.name), info = exoInfo(e.name);
     w.append(h('button', { type: 'button', class: 'mt-ex', onclick: () => exoDetail(e.name) },
-      h('div', { class: 'mt-ex-i', style: im.length ? `background-image:url(/exo/${im[0]})` : '' }, info && !info.mine ? h('span', { class: 'mt-star' }, '★') : ''),
+      h('div', { class: 'mt-ex-i' }, im.length ? h('img', { src: '/exo/' + im[0], alt: '', loading: 'lazy' }) : '', info && !info.mine ? h('span', { class: 'mt-star' }, '★') : ''),
       h('div', { class: 'mt-ex-t' }, h('b', {}, e.name), h('small', {}, progMain(n, e.name) || ''), h('span', { class: 'mt-chip' }, `${e.sets.length} série${e.sets.length > 1 ? 's' : ''}`),
         h('div', { class: 'mt-ex-p' }, p ? [h('b', { class: p.pct >= 0 ? 'g' : 'o' }, `${p.pct >= 0 ? '+' : '−'}${fmt(Math.abs(p.pct), 1)} %`), ` · ${fmt(p.from, 1)} → ${fmt(p.to, 1)} kg (1RM estimé, ${p.n} séances)`] : 'Pas encore assez de séances')))); });
   if (!exs.length) w.append(h('p', { class: 'note' }, 'Aucun exercice : modifie la séance pour en ajouter.'));
