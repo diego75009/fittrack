@@ -87,11 +87,19 @@ async function setDay(d, patch) {
   if ('steps' in patch && d === today() && patch.steps !== null) list.push(['settings', 'nutri:steps', { date: d, steps: patch.steps }]);
   await putDocs(list);
 }
-const active = d => { const x = dayData(d); return x.kg !== null || x.steps !== null || x.kcal !== null || x.workouts.length > 0; };
+// La série : un jour compte quand tu atteins ton objectif de pas (celui de tes réglages).
+// Tant que l'objectif du jour n'est pas atteint, la série tient jusqu'à minuit.
+const stepGoal = () => num(coach().steps) || 15000;
+const active = d => (dayData(d).steps || 0) >= stepGoal();
 function streak() {
   let d = today(), n = 0; if (!active(d)) d = addDays(d, -1);
   while (active(d) && n < 3650) { n++; d = addDays(d, -1); }
   return n;
+}
+function streakInfo() {
+  const n = streak(), done = active(today()), left = Math.max(0, stepGoal() - (dayData(today()).steps || 0));
+  return { n, done, left, text: done ? `Objectif de pas atteint : ta série passe à ${n} jour${n > 1 ? 's' : ''}.`
+    : n ? `Encore ${left} pas : ta série de ${n} jour${n > 1 ? 's' : ''} tient jusqu’à minuit.` : `Encore ${left} pas pour démarrer ta série.` };
 }
 const kcalGoal = d => { const p = nutriProfile(), base = num(p.base); if (!base) return null;
   const st = dayData(d).steps, ref = num(p.refSteps) || 15000; return Math.round(base + ((st ?? ref) - ref) * kcalPerStep()); };

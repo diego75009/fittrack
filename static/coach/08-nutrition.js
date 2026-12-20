@@ -103,7 +103,7 @@ function viewNutri() {
     h('div', { class: 'nm3' }, mac('P', 'Protéines', 'p'), mac('C', 'Glucides', 'c'), mac('L', 'Lipides', 'l'))));
   w.append(h('div', { class: 'fo-k' }, 'Repas'));
   if (f.fast) w.append(h('p', { class: 'mp-say sm' }, 'Jour de jeûne. ', h('em', { class: 'teal' }, '0 kcal'), ' compté pour ce jour.'));
-  else if (!f.entries.length) w.append(h('p', { class: 'mp-say sm' }, isToday ? 'Rien de noté aujourd’hui. Je compte ton objectif tant que tu ne notes rien.' : 'Rien de noté ce jour-là.'));
+  else if (!f.entries.length) w.append(h('p', { class: 'mp-say sm' }, isToday ? `Rien de noté aujourd’hui. ${streakInfo().done ? 'Ta série est validée pour aujourd’hui.' : 'Ta série tient jusqu’à minuit.'}` : 'Rien de noté ce jour-là.'));
   const byH = {}; f.entries.forEach(e => { (byH[e.h] = byH[e.h] || []).push(e); });
   Object.keys(byH).sort((a, b) => a - b).forEach(hh => {
     const es = byH[hh], tt = totals(es);
