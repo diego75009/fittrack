@@ -19,7 +19,7 @@ const PH_GUIDE = {
     stop: [['Tu as retrouvé la composition que tu voulais', 'Tu arrêtes là : le régime inversé comble le déficit jusqu’à ta maintenance.'], ['Tu es épuisé et tu ne perds plus', 'Tu arrêtes là : la remontée calorique te ramène vers ta maintenance.'], ['Ton rythme dépasse 1 % par semaine', 'Tu ne t’arrêtes pas, mais je te préviens : tu peux remonter d’un palier pour garder ton muscle.']],
     after: [['Tu as retrouvé la composition que tu voulais', 'Le régime inversé comble le déficit jusqu’à ta maintenance.'], ['Tu es épuisé et tu ne perds plus', 'La remontée calorique te ramène vers ta maintenance, 200 kcal à la fois.'], SOUFFLER] },
   up: { cta: 'Remonter mes calories', head: ['Tu ', ['remontes vers ta maintenance'], ' optimisée, 200 kcal à la fois.'],
-    small: 'Avec le protocole de la Pré-préparation. Quand ton palier l’a rejointe, la descente peut reprendre — et ce cycle peut se répéter autant qu’il faut.',
+    small: 'Quand tu as retrouvé ta maintenance optimisée, la descente peut reprendre — et ce cycle peut se répéter autant qu’il faut.',
     rules: [['baisse', 'on ne touche à rien'], ['stagne', '+200 kcal'], ['monte', [['Je ne touche à rien'], ' jusqu’à ce que ton poids stagne, sauf à 200 kcal près de ta maintenance optimisée : là, ', ['ta maintenance est le palier d’avant']]]],
     foot: FOOT, after: [['Ton poids remonte près de ta maintenance optimisée', 'La remontée est finie : la descente reprend.'], ['Tu as retrouvé la composition que tu voulais', 'Le régime inversé comble le déficit jusqu’à ta maintenance.'], SOUFFLER] },
   reverse: { cta: 'Commencer mon régime inversé', head: ['Tu ', ['combles le déficit'], ' jusqu’à ta maintenance, 200 kcal à la fois.'],

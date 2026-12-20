@@ -7,7 +7,8 @@ const initials = n => (n || '').trim().split(/[\s-]+/).filter(Boolean).slice(0, 
 function topBar() {
   const p = coach(), n = streak();
   return h('div', { class: 'topbar' }, h('div', { class: 'logo' }, 'FT'), h('div', { class: 'tb-r' },
-    h('div', { class: 'streak' + (n ? ' on' : ''), title: `${n} jour(s) d’affilée` }, SVG(I.flame), h('b', {}, String(n))),
+    h('button', { type: 'button', class: 'streak' + (n ? ' on' : ''), 'aria-label': `Série de ${n} jours`, onclick: () => { const si = streakInfo();
+      actions(`${si.n} jour${si.n > 1 ? 's' : ''} d’affilée`, [[si.text, () => {}], [`Un jour compte quand tu fais tes ${stepGoal()} pas`, () => {}]]); } }, SVG(I.flame), h('b', {}, String(n))),
     h('a', { class: 'avatar', href: '#profil', 'aria-label': 'Profil' }, initials(p.name))));
 }
 /* ====== Moteur des paliers : je propose, tu décides ====== */
@@ -184,6 +185,7 @@ function viewHome() {
     : r === null ? ['Il me faut ', h('em', { class: 'gold' }, '3 pesées'), ' par semaine pour lire ta tendance.']
     : r < -0.25 ? ['Ton poids ', h('em', { class: 'gold' }, 'baisse'), ' encore.'] : r > 0.25 ? ['Ton poids ', h('em', { class: 'o' }, 'monte'), '.'] : ['Ton poids ', h('em', { class: 'teal' }, 'stagne'), '.'];
   w.append(h('p', { class: 'mp-say' }, ...say));
+  if (isToday && p.nutriDone) { const si = streakInfo(); w.insertBefore(h('p', { class: 'streak-l' + (si.done ? ' ok' : '') }, SVG(I.flame), si.text), w.querySelector('.mp-say')); }
   // je te propose
   const c = coachPoint();
   if (c && p.nutriDone) {
