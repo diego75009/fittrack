@@ -2,7 +2,7 @@
 /* ====== navigation : Aujourd'hui · Musculation · Profil ====== */
 const OLD = { ...VIEWS }; const VIEW_WEIGHT_OLD = OLD.weight[1];
 for (const k of Object.keys(VIEWS)) delete VIEWS[k];
-Object.assign(VIEWS, { weight: ['Aujourd’hui', viewHome], workouts: ['Musculation', viewMuscu], profil: ['Profil', viewProfil], nutrition: ['Nutrition', viewNutri], steps: ['Calories selon les pas', OLD.nutrition[1]], progress: ['Progression', OLD.progress[1]], photos: ['Photos', OLD.photos[1]], sync: ['Synchro', OLD.sync[1]], library: ['Bibliothèque', viewLibrary] });
+Object.assign(VIEWS, { weight: ['Aujourd’hui', viewHome], workouts: ['Musculation', viewMuscu], profil: ['Profil', viewProfil], nutrition: ['Nutrition', viewNutri], steps: ['Calories selon les pas', viewSteps2], progress: ['Progression', viewProgress2], photos: ['Photos', viewPhotos2], sync: ['Synchro', OLD.sync[1]], library: ['Bibliothèque', viewLibrary] });
 const NAV = ['weight', 'nutrition', 'workouts', 'profil'], PARENT = { progress: 'workouts', library: 'workouts', steps: 'profil', photos: 'profil', sync: 'profil' };
 const navIcon = k => k === 'weight' ? h('span', { class: 'cal' }, String(new Date().getDate())) : SVG(k === 'workouts' ? I.dumb : k === 'nutrition' ? '<path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5M17 3c-2 2-2 6 0 8v10"/>' : I.user);
 render = function () {
@@ -13,7 +13,7 @@ render = function () {
   const app = document.getElementById('app'), view = VIEWS[tab][1]();
   const h2 = view.querySelector(':scope > h2'); if (h2 && tab !== 'weight') h2.remove();
   document.body.dataset.view = tab; document.body.classList.toggle('focus', tab === 'workouts' && ((!!draft && !draft.list) || !!PED));
-  app.replaceChildren(tab === 'weight' || tab === 'nutrition' || tab === 'workouts' || document.body.classList.contains('focus') ? '' : h('div', { class: 'pg-head' }, NAV.includes(tab) ? h('span', { class: 'circ-ph' }) : circBtn('back', () => { location.hash = PARENT[tab]; }, 'Retour'), h('div', { class: 'f-title' }, VIEWS[tab][0]), h('span', { class: 'circ-ph' })), view);
+  app.replaceChildren(['weight', 'nutrition', 'workouts', 'photos', 'progress', 'steps'].includes(tab) || document.body.classList.contains('focus') ? '' : h('div', { class: 'pg-head' }, NAV.includes(tab) ? h('span', { class: 'circ-ph' }) : circBtn('back', () => { location.hash = PARENT[tab]; }, 'Retour'), h('div', { class: 'f-title' }, VIEWS[tab][0]), h('span', { class: 'circ-ph' })), view);
   app.querySelectorAll('table.stack').forEach(t => { const hs = [...t.querySelectorAll('thead th')].map(x => x.textContent);
     t.querySelectorAll('tbody tr').forEach(r => [...r.cells].forEach((c, i) => { c.dataset.l = hs[i] || ''; })); });
   updateBadge();
