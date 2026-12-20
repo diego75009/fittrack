@@ -4,6 +4,9 @@
    Dès qu'un repas est noté (ou un jeûne), c'est ton vrai total qui compte. */
 const NUT = [['kcal', 'Énergie', 'kcal'], ['P', 'Protéines', 'g'], ['C', 'Glucides', 'g'], ['L', 'Lipides', 'g'], ['F', 'Fibres', 'g'], ['salt', 'Sel', 'g'], ['sugar', 'Sucres', 'g'], ['sat', 'Acides gras saturés', 'g'], ['sodium', 'Sodium', 'mg'], ['calcium', 'Calcium', 'mg'], ['iron', 'Fer', 'mg'], ['vitc', 'Vitamine C', 'mg'], ['potassium', 'Potassium', 'mg'], ['magnesium', 'Magnésium', 'mg']];
 const NK = NUT.map(x => x[0]);
+// une couleur par carte (charte : bordure dégradée)
+const NCOL = ['c-teal', 'c-gold', 'c-orange', 'c-rose', 'c-green', 'c-cream'];
+const colOf = key => NCOL[[...String(key)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % NCOL.length];
 const foodDoc = d => { const x = D.settings.get('food:' + d); return x && !x.deleted ? { entries: [], ...x.data } : { entries: [] }; };
 const saveFood = (d, f) => putDoc('settings', 'food:' + d, f);
 const r1 = x => Math.round(x * 10) / 10;
@@ -98,24 +101,26 @@ function viewNutri() {
   const left = (a, b) => { const r = Math.round(a - b); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r); };
   const bar = (v, g, cls) => h('div', { class: 'nb ' + cls }, h('i', { style: `width:${g ? Math.min(100, v / g * 100) : 0}%` }));
   const mac = (k, label, cls) => h('div', { class: 'nm' }, h('div', {}, h('b', { class: 'num ' + cls }, fmt(t[k], 0)), h('small', {}, ` / ${tg[k]} g`)), bar(t[k], tg[k], cls), h('div', { class: 'nm-l' }, h('span', {}, label), h('b', { class: cls }, left(t[k], tg[k]))));
-  w.append(h('section', { class: 'nu-sum' },
+  w.append(h('section', { class: 'nu-sum gb c-teal' },
     h('div', { class: 'ns-k' }, h('div', {}, h('b', { class: 'num teal big' }, fmt(t.kcal, 0)), h('small', {}, ` / ${tg.kcal} kcal`)), h('b', { class: 'num teal' }, left(t.kcal, tg.kcal))), bar(t.kcal, tg.kcal, 'teal'),
     h('div', { class: 'nm3' }, mac('P', 'Protéines', 'p'), mac('C', 'Glucides', 'c'), mac('L', 'Lipides', 'l'))));
   w.append(h('div', { class: 'fo-k' }, 'Repas'));
   if (f.fast) w.append(h('p', { class: 'mp-say sm' }, 'Jour de jeûne. ', h('em', { class: 'teal' }, '0 kcal'), ' compté pour ce jour.'));
   else if (!f.entries.length) w.append(h('p', { class: 'mp-say sm' }, isToday ? `Rien de noté aujourd’hui. ${streakInfo().done ? 'Ta série est validée pour aujourd’hui.' : 'Ta série tient jusqu’à minuit.'}` : 'Rien de noté ce jour-là.'));
   const byH = {}; f.entries.forEach(e => { (byH[e.h] = byH[e.h] || []).push(e); });
+  let gi = 0;
   Object.keys(byH).sort((a, b) => a - b).forEach(hh => {
     const es = byH[hh], tt = totals(es);
-    w.append(h('div', { class: 'nu-h' }, h('b', { class: 'num' }, `${hh}h`), h('span', {}, `${fmt(tt.kcal, 0)} kcal`), h('button', { type: 'button', class: 'lnk', onclick: () => addMeal(d, +hh) }, '+ Ajouter')));
-    es.forEach(e => w.append(h('button', { type: 'button', class: 'nu-e', onclick: () => editEntry(d, e) },
+    const sec = h('section', { class: 'nu-meal gb ' + NCOL[gi++ % NCOL.length] }); w.append(sec);
+    sec.append(h('div', { class: 'nu-h' }, h('b', { class: 'num' }, `${hh}h`), h('span', {}, `${fmt(tt.kcal, 0)} kcal`), h('button', { type: 'button', class: 'lnk', onclick: () => addMeal(d, +hh) }, '+ Ajouter')));
+    es.forEach(e => sec.append(h('button', { type: 'button', class: 'nu-e', onclick: () => editEntry(d, e) },
       e.img ? h('img', { class: 'lib-th', src: e.img, alt: '', loading: 'lazy' }) : h('span', { class: 'lib-th' }),
       h('div', { class: 'lib-tx' }, h('b', {}, e.name), h('small', {}, e.portions ? `${fmt(e.portions, 2)} portion${e.portions > 1 ? 's' : ''}` : e.g ? `${fmt(e.g, 0)} g` : 'saisie rapide')),
       h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(e.kcal, 0)), h('small', {}, 'kcal'), macroBar(e)))));
   });
-  w.append(cta('+ Ajouter un repas', () => addMeal(d), 'ghost'),
-    cta('Reprendre une journée', () => copyDay(d), 'ghost'),
-    cta(f.fast ? 'Annuler le jeûne' : 'Jour de jeûne', () => { if (!f.fast && f.entries.length && !confirm('Marquer ce jour en jeûne ? Les repas notés restent, mais le jour compte 0 kcal.')) return; saveFood(d, { ...f, fast: !f.fast }).then(render); }, 'ghost'));
+  w.append(cta('+ Ajouter un repas', () => addMeal(d), 'ghost gb c-teal'),
+    cta('Reprendre une journée', () => copyDay(d), 'ghost gb c-gold'),
+    cta(f.fast ? 'Annuler le jeûne' : 'Jour de jeûne', () => { if (!f.fast && f.entries.length && !confirm('Marquer ce jour en jeûne ? Les repas notés restent, mais le jour compte 0 kcal.')) return; saveFood(d, { ...f, fast: !f.fast }).then(render); }, 'ghost gb c-orange'));
   return w;
 }
 function copyDay(d) {
@@ -153,7 +158,7 @@ function addMeal(d, hour, pick) {
   const isFav = item => { const c = D.settings.get('foodlib:' + item.key); return !!(c && !c.deleted && c.data.fav); };
   const row = (item, isRecipe) => {
     const per = isRecipe ? item.per : item.per100;
-    return h('div', { class: 'nu-it' + (isRecipe ? ' rec' : '') },
+    return h('div', { class: 'nu-it gb ' + (isRecipe ? 'c-gold rec' : colOf(item.key)) },
       h('button', { type: 'button', class: 'nu-it-m', onclick: () => askQty(item, isRecipe) },
         item.img ? h('img', { class: 'lib-th', src: item.img, alt: '', loading: 'lazy' }) : h('span', { class: 'lib-th' }),
         h('div', { class: 'lib-tx' }, h('b', {}, item.name), h('small', {}, isRecipe ? `${item.portions} portion${item.portions > 1 ? 's' : ''}` : item.brand || '')),
@@ -232,7 +237,7 @@ function recipesView() {
     h('div', { class: 'pg-bar' }, circBtn('close', () => { ov.close(); render(); }, 'Fermer'), h('div', { class: 'f-title' }, 'Mes recettes'), h('span', { class: 'circ-ph' })),
     h('button', { type: 'button', class: 'nu-dash', onclick: () => recipeEditor(null, draw) }, '+ Créer une recette'),
     recipes().length ? '' : emptyState(IC.book, 'Aucune recette', 'Je rangerai tes recettes ici, de A à Z.'),
-    ...recipes().map(r => { const per = recipePer(r); return h('button', { type: 'button', class: 'nu-it-m card-r', onclick: () => recipeEditor(r, draw) },
+    ...recipes().map(r => { const per = recipePer(r); return h('button', { type: 'button', class: 'nu-it-m card-r gb ' + colOf(r.id), onclick: () => recipeEditor(r, draw) },
       h('div', { class: 'lib-tx' }, h('b', {}, r.name), h('small', {}, `${r.portions} portion${r.portions > 1 ? 's' : ''} · ${r.items.length} ingrédient${r.items.length > 1 ? 's' : ''}`)),
       h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(per.kcal, 0)), h('small', {}, 'kcal / portion'), macroBar(per))); })));
   draw();

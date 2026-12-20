@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>FitTrack · Charte graphique</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+:root{--bg:#0d0d0d;--card:#0a0a0a;--s1:#171717;--s2:#1f1f1f;--s3:#262626;--line:#2a2a2a;--text:#f3eee4;--t2:#cfcac0;--t3:#8f8b84;--t4:#6d6a65;
+--cream:#f3eee4;--teal:#4fb3ae;--gold:#e8c062;--orange:#f0973a;--red:#e0482e;--green:#4cc76a;--protein:#c8553d;--rose:#e8485a;
+--wide:"Archivo Black","Arial Black","Helvetica Neue",Impact,system-ui,sans-serif;--font:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--font)}
+.page{width:210mm;min-height:297mm;padding:16mm 15mm;page-break-after:always;position:relative}
+.page:last-child{page-break-after:auto}
+h1{font-family:var(--wide);font-size:52px;line-height:1;text-transform:uppercase;margin:0}
+h2{font-family:var(--wide);font-size:22px;text-transform:uppercase;margin:0 0 6px}
+h3{font-family:var(--wide);font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);margin:16px 0 8px}
+p{margin:6px 0;color:var(--t2)}.small{font-size:12px;color:var(--t3)}
+.say{font-style:italic;font-weight:300;font-size:24px;color:var(--text);margin:14px 0}.say em{color:var(--teal);font-style:italic}
+.cover{display:flex;flex-direction:column;justify-content:flex-end;background:radial-gradient(ellipse at 0 0,rgba(79,179,174,.45),transparent 55%),radial-gradient(ellipse at 100% 100%,rgba(232,192,98,.45),transparent 55%),var(--bg)}
+.logo{width:120px;height:120px;border-radius:28px;background:radial-gradient(circle at 0 0,#2aaaa5,transparent 70%),radial-gradient(circle at 100% 100%,#e8b248,transparent 72%),#0a0a0a;display:grid;place-items:center;margin-bottom:30px}
+.logo svg{width:70px;height:70px}
+.grid{display:grid;gap:10px}.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+.sw{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--s1)}
+.sw i{display:block;height:36px}.sw div{padding:8px 10px}.sw b{display:block;font-size:13px}.sw code{font:12px ui-monospace,Menlo,monospace;color:var(--t2)}.sw span{display:block;font-size:11px;color:var(--t3);margin-top:2px}
+.gb{position:relative;border:2px solid transparent;border-radius:20px;padding:14px 16px;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(100deg,var(--gc) 0%,color-mix(in srgb,var(--gc) 35%,transparent) 45%,transparent 75%) border-box}
+.gb::before{content:"";position:absolute;inset:0;border-radius:18px;background:linear-gradient(100deg,color-mix(in srgb,var(--gc) 16%,transparent),transparent 55%)}
+.gb>*{position:relative}.gb b{font-family:var(--wide);text-transform:uppercase;font-size:15px}
+.chip{display:inline-block;font-family:var(--wide);font-size:11px;text-transform:uppercase;padding:7px 10px;border-radius:10px;background:color-mix(in srgb,var(--gc) 18%,#111);margin:8px 6px 0 0}
+.btn{display:block;text-align:center;padding:14px;border-radius:16px;font-weight:600;font-size:15px;margin:8px 0}.btn.main{background:var(--cream);color:#111}.btn.ghost{background:#090909;border:1.5px solid #333}.btn.go{background:linear-gradient(90deg,#f6d466,#ef9438);color:#1c140b}
+.slant{display:inline-flex;align-items:baseline;gap:6px;background:var(--s3);clip-path:polygon(9% 0,100% 0,91% 100%,0 100%);padding:6px 26px;font-family:var(--wide);font-size:24px}.slant small{font:14px var(--font);color:var(--t2)}
+.tabs{display:flex;background:var(--s3)}.tabs span{flex:1;text-align:center;padding:10px;font-size:14px;color:var(--t2)}.tabs span.on{background:var(--cream);color:#111;clip-path:polygon(0 0,100% 0,92% 100%,0 100%)}
+.typo div{display:flex;align-items:baseline;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding:8px 0}.typo code{font:11px ui-monospace,monospace;color:var(--t3);white-space:nowrap}
+.w{font-family:var(--wide);text-transform:uppercase}
+table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--t3);font-weight:600}
+.dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.mb3 span{display:inline-block;font-family:var(--wide);font-size:12px;padding:2px 8px;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%)}
+.foot{position:absolute;left:15mm;right:15mm;bottom:10mm;display:flex;justify-content:space-between;font-size:10.5px;color:var(--t4)}
+</style></head><body>
+
+<section class="page cover">
+  <div class="logo"><svg viewBox="0 0 512 512"><g fill="none" stroke="#f6f2ea" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"><path d="M140 350 L225 265 L283 313 L370 190"/></g><path d="M408 152 L318 160 L400 242 Z" fill="#f6f2ea"/></svg></div>
+  <h1>Charte<br>graphique</h1>
+  <p class="say">Des couleurs <em>fixes</em>, une seule façon de faire.</p>
+  <p>FitTrack · couleurs, polices et composants de l’application. Toute nouvelle page utilise ces valeurs, déclarées comme variables CSS dans <code>static/index.html</code> (bloc « Charte FitTrack »).</p>
+  <p class="small">Version 1.0 · décembre 2026</p>
+</section>
+
+<section class="page">
+  <h2>Couleurs</h2>
+  <p>Un fond presque noir, un texte crème, et <b>une couleur par domaine</b>. On n’invente pas de nouvelle teinte : on prend une variable.</p>
+  <h3>Fonds et surfaces</h3>
+  <div class="grid g4">
+    <div class="sw"><i style="background:#0d0d0d"></i><div><b>Fond</b><code>--bg #0d0d0d</code><span>Fond de l’app</span></div></div>
+    <div class="sw"><i style="background:#0a0a0a"></i><div><b>Carte</b><code>--card #0a0a0a</code><span>Intérieur des cartes</span></div></div>
+    <div class="sw"><i style="background:#171717"></i><div><b>Surface 1</b><code>--surface-1 #171717</code><span>Cartes simples</span></div></div>
+    <div class="sw"><i style="background:#1f1f1f"></i><div><b>Surface 2</b><code>--surface-2 #1f1f1f</code><span>Bandeaux, résumés</span></div></div>
+    <div class="sw"><i style="background:#262626"></i><div><b>Surface 3</b><code>--surface-3 #262626</code><span>Champs, onglets</span></div></div>
+    <div class="sw"><i style="background:#2a2a2a"></i><div><b>Trait</b><code>--line #2a2a2a</code><span>Séparateurs, barres vides</span></div></div>
+  </div>
+  <h3>Textes</h3>
+  <div class="grid g4">
+    <div class="sw"><i style="background:#f3eee4"></i><div><b>Texte</b><code>--text #f3eee4</code><span>Titres, chiffres</span></div></div>
+    <div class="sw"><i style="background:#cfcac0"></i><div><b>Texte 2</b><code>--text-2 #cfcac0</code><span>Texte courant</span></div></div>
+    <div class="sw"><i style="background:#8f8b84"></i><div><b>Texte 3</b><code>--text-3 #8f8b84</code><span>Sous-titres, unités</span></div></div>
+    <div class="sw"><i style="background:#6d6a65"></i><div><b>Texte 4</b><code>--text-4 #6d6a65</code><span>Mentions, désactivé</span></div></div>
+  </div>
+  <h3>Accents : une couleur par domaine</h3>
+  <div class="grid g4">
+    <div class="sw"><i style="background:#f3eee4"></i><div><b>Crème</b><code>--cream #f3eee4</code><span>Bouton principal, onglet actif</span></div></div>
+    <div class="sw"><i style="background:#4fb3ae"></i><div><b>Sarcelle</b><code>--teal #4fb3ae</code><span>Calories, nutrition, « je te propose »</span></div></div>
+    <div class="sw"><i style="background:#e8c062"></i><div><b>Or</b><code>--gold #e8c062</code><span>Pas, lipides, suivi, secondaires</span></div></div>
+    <div class="sw"><i style="background:#f0973a"></i><div><b>Orange</b><code>--orange #f0973a</code><span>Musculation, muscle principal, record</span></div></div>
+    <div class="sw"><i style="background:#4cc76a"></i><div><b>Vert</b><code>--green #4cc76a</code><span>Progrès, poids qui baisse, « fait »</span></div></div>
+    <div class="sw"><i style="background:#e0482e"></i><div><b>Rouge</b><code>--red #e0482e</code><span>Priorité, poids qui monte en descente</span></div></div>
+    <div class="sw"><i style="background:#c8553d"></i><div><b>Protéines</b><code>--protein #c8553d</code><span>Protéines uniquement</span></div></div>
+    <div class="sw"><i style="background:#e8485a"></i><div><b>Rose</b><code>--rose #e8485a</code><span>Appli, réglages</span></div></div>
+  </div>
+  <h3>Dégradés</h3>
+  <div class="grid g3">
+    <div class="sw"><i style="background:linear-gradient(90deg,#f6d466,#ef9438)"></i><div><b>Or → orange</b><code>--grad-gold</code><span>« Démarrer la séance », record, badge</span></div></div>
+    <div class="sw"><i style="background:linear-gradient(90deg,#f03a22,#f0a03a)"></i><div><b>Feu</b><code>--grad-fire</code><span>RIR 0 à 2, intensité</span></div></div>
+    <div class="sw"><i style="background:radial-gradient(circle at 0 0,#2aaaa5,transparent 70%),radial-gradient(circle at 100% 100%,#e8b248,transparent 72%),#0a0a0a"></i><div><b>Icône</b><code>sarcelle + or sur noir</code><span>Icône de l’app, couverture</span></div></div>
+  </div>
+  <div class="foot"><span>FitTrack · Charte graphique</span><span>2 · Couleurs</span></div>
+</section>
+
+<section class="page">
+  <h2>Polices</h2>
+  <p>Deux familles seulement : une <b>large et très grasse</b> pour les titres et les chiffres, et la <b>police du système</b> pour tout le reste.</p>
+  <h3>Titres et chiffres : --wide</h3>
+  <p class="small"><code>"Archivo Black", "Arial Black", "Helvetica Neue", Impact, system-ui</code> · toujours en majuscules pour les titres.</p>
+  <div class="typo">
+    <div><span class="w" style="font-size:52px;line-height:1">2200</span><code>Grand chiffre · 52–64 px</code></div>
+    <div><span class="w" style="font-size:32px">Séance 1</span><code>Titre de page · 32–40 px</code></div>
+    <div><span class="w" style="font-size:20px">Descente calorique</span><code>Titre de section · 18–22 px</code></div>
+    <div><span class="w" style="font-size:13px;color:var(--t3)">Je te propose</span><code>Étiquette · 12–15 px, Texte 3</code></div>
+  </div>
+  <h3>Texte : --font (système)</h3>
+  <p class="small"><code>system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto</code> · San Francisco sur iPhone.</p>
+  <div class="typo">
+    <div><span class="say" style="margin:0">Ton poids <em>baisse</em> encore.</span><code>Phrase du coach · italique 300, 24–36 px</code></div>
+    <div><span style="font-size:17px;font-weight:800">Pec fly (machine)</span><code>Nom d’élément · 16–19 px, gras</code></div>
+    <div><span style="font-size:15px;color:var(--t2)">Le reste de tes calories</span><code>Texte courant · 15–16 px</code></div>
+    <div><span style="font-size:14px;color:var(--t3);font-style:italic">Je ne suis pas un dispositif médical.</span><code>Note · 14 px, italique, Texte 3</code></div>
+  </div>
+  <h3>Règles d’écriture</h3>
+  <p>Le coach parle à la première personne et tutoie (« je te propose », « tu remontes »). Un mot clé de la phrase est mis en couleur : sarcelle pour la nutrition, or pour le poids qui baisse, orange pour ce qui monte. Les chiffres s’écrivent sans arrondir ce que l’utilisateur a saisi.</p>
+  <div class="foot"><span>FitTrack · Charte graphique</span><span>3 · Polices</span></div>
+</section>
+
+<section class="page">
+  <h2>Composants</h2>
+  <h3>Carte à bordure dégradée · <code>.gb</code> + <code>.c-teal</code>, <code>.c-gold</code>, <code>.c-orange</code>…</h3>
+  <div class="grid g2">
+    <div class="gb" style="--gc:var(--teal)"><b>Nutrition</b><br><span class="chip" style="--gc:var(--teal)">Descente calorique</span><span class="chip" style="--gc:var(--teal)">2200 kcal</span></div>
+    <div class="gb" style="--gc:var(--orange)"><b>Musculation</b><br><span class="chip" style="--gc:var(--orange)">4 séances</span><span class="chip" style="--gc:var(--orange)">Record : choc</span></div>
+    <div class="gb" style="--gc:var(--gold)"><b>Suivi</b><br><span class="chip" style="--gc:var(--gold)">239 pesées</span><span class="chip" style="--gc:var(--gold)">10 photos</span></div>
+    <div class="gb" style="--gc:var(--green)"><b>Synchronisation</b><br><span class="chip" style="--gc:var(--green)">Synchronisé</span></div>
+  </div>
+  <p class="small">La couleur suit le domaine. Dans une liste (repas, aliments), les cartes alternent les couleurs dans l’ordre : sarcelle, or, orange, rose, vert, crème.</p>
+  <h3>Boutons</h3>
+  <div class="grid g3"><span class="btn main">Confirmer</span><span class="btn ghost">Pas maintenant</span><span class="btn go">▶ Démarrer la séance</span></div>
+  <p class="small">Un seul bouton crème par écran (l’action principale), en bas. « Pas maintenant » toujours en bouton fantôme.</p>
+  <h3>Champ incliné et onglets</h3>
+  <div class="grid g2"><div><span class="slant">154 <small>g</small></span> &nbsp; <span class="slant">30 <small>kg</small></span></div><div class="tabs"><span class="on">Chaque matin</span><span>Et après</span></div></div>
+  <h3>Macros</h3>
+  <p><span class="mb3"><span style="background:#c8553d;color:#fff">42</span><span style="background:#f3eee4;color:#111">78</span><span style="background:#e8c062;color:#111">6</span></span> &nbsp;<span class="small">protéines · glucides · lipides, toujours dans cet ordre et ces couleurs</span></p>
+  <h3>Règles de l’échelle des muscles</h3>
+  <table><tr><th>Couleur</th><th>Volume par semaine</th><th>Usage</th></tr>
+    <tr><td><span class="dot" style="background:#e8c062"></span>Or</td><td>3 à 5 séries</td><td>Maintenance · muscle secondaire</td></tr>
+    <tr><td><span class="dot" style="background:#f0973a"></span>Orange</td><td>6 à 12 séries</td><td>Modéré · muscle principal</td></tr>
+    <tr><td><span class="dot" style="background:#e0482e"></span>Rouge</td><td>13 séries et plus</td><td>Priorité</td></tr></table>
+  <h3>À ne pas faire</h3>
+  <p>Écrire une couleur en dur (<code>#f0973a</code>) au lieu de sa variable (<code>var(--orange)</code>). Créer une nouvelle teinte de gris. Donner à un style un nom déjà pris par une autre page : préfixer les classes d’une nouvelle page par son nom (<code>photos-…</code>, <code>prog-…</code>).</p>
+  <div class="foot"><span>FitTrack · Charte graphique</span><span>4 · Composants</span></div>
+</section>
+</body></html>

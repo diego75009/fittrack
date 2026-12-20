@@ -13,7 +13,7 @@ render = function () {
   const app = document.getElementById('app'), view = VIEWS[tab][1]();
   const h2 = view.querySelector(':scope > h2'); if (h2 && tab !== 'weight') h2.remove();
   document.body.dataset.view = tab; document.body.classList.toggle('focus', tab === 'workouts' && ((!!draft && !draft.list) || !!PED));
-  app.replaceChildren(['weight', 'nutrition', 'workouts', 'photos', 'progress', 'steps'].includes(tab) || document.body.classList.contains('focus') ? '' : h('div', { class: 'pg-head' }, NAV.includes(tab) ? h('span', { class: 'circ-ph' }) : circBtn('back', () => { location.hash = PARENT[tab]; }, 'Retour'), h('div', { class: 'f-title' }, VIEWS[tab][0]), h('span', { class: 'circ-ph' })), view);
+  app.replaceChildren(['weight', 'nutrition', 'workouts', 'photos', 'progress', 'steps', 'profil'].includes(tab) || document.body.classList.contains('focus') ? '' : h('div', { class: 'pg-head' }, NAV.includes(tab) ? h('span', { class: 'circ-ph' }) : circBtn('back', () => { location.hash = PARENT[tab]; }, 'Retour'), h('div', { class: 'f-title' }, VIEWS[tab][0]), h('span', { class: 'circ-ph' })), view);
   app.querySelectorAll('table.stack').forEach(t => { const hs = [...t.querySelectorAll('thead th')].map(x => x.textContent);
     t.querySelectorAll('tbody tr').forEach(r => [...r.cells].forEach((c, i) => { c.dataset.l = hs[i] || ''; })); });
   updateBadge();

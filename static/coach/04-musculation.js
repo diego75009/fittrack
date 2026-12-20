@@ -129,19 +129,53 @@ function saveSession() {
 }
 
 /* ====== Profil ====== */
+function expenditureSheet() {
+  const p = coach(), e = expenditure(p), dx = dataExpenditure(), ov = overlay('flow');
+  const r = (t, v, cls) => h('div', { class: 'exp-r ' + (cls || '') }, h('span', {}, t), h('b', {}, v));
+  ov.append(h('div', { class: 'f-in' }, h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Ma dépense'), circBtn('info', openSources, 'Mes sources')),
+    e ? h('div', { class: 'cbox' }, r('Métabolisme de repos', `${Math.round(e.rmr)} kcal`), r('Vie quotidienne hors marche', `${Math.round(e.neat)} kcal`), r(`Marche (${num(p.steps) || 15000} pas)`, `${Math.round(e.walk)} kcal`),
+      r(`Musculation (${num(p.sessions) || 0} séances / sem.)`, `${Math.round(e.train)} kcal`), r('Digestion', `${Math.round(e.tef)} kcal`), r('Dépense estimée', `${r10(e.total)} kcal`, 'tot'))
+      : h('p', { class: 'note' }, 'Il me manque ta taille, ton âge ou une pesée pour estimer ta dépense.'),
+    dx ? h('div', { class: 'cbox' }, r('Lue sur tes données (14 jours)', `${dx} kcal`, 'tot')) : h('p', { class: 'note' }, 'Note tes calories quelques jours et pèse-toi au moins 4 fois en 14 jours : je lirai aussi ta dépense réelle.'),
+    num(p.maint) ? h('p', { class: 'note' }, `Ta maintenance optimisée retenue : ${p.maint} kcal. Elle bouge avec tes paliers, pas avec cette estimation.`) : '',
+    h('div', { class: 'f-foot' }, cta('Fermer', () => ov.close()))));
+}
 function viewProfil() {
-  const p = coach(), w = h('div', { class: 'profil' });
-  const row = (t, s, fn) => h('button', { type: 'button', class: 'row link', onclick: fn }, h('div', {}, h('b', {}, t), s ? h('small', {}, s) : ''), SVG(I.chev, 'chev'));
-  const goTo = k => () => { location.hash = k; };
-  w.append(h('div', { class: 'p-id' }, h('div', { class: 'avatar xl' }, initials(p.name)), h('div', {}, h('b', {}, p.name || 'Toi'), h('small', {}, phaseOf(p.phase)[1]))),
-    h('h4', { class: 'p-h' }, 'Suivi'), h('div', { class: 'rows' }, row('Calories selon les pas', 'le détail du bonus de pas', goTo('steps')), row('Progression', 'tes exercices', goTo('progress')), row('Photos', 'avant / après', goTo('photos'))),
-    h('h4', { class: 'p-h' }, 'Alimentation'), h('div', { class: 'rows' }, row('Phase', phaseOf(p.phase)[1], phaseHub), row('Objectifs', `${kcalOf(p) || '–'} kcal · ${num(p.steps) || 15000} pas`, () => nutritionFlow(render, 4)),
-      row('Refaire mes réglages', 'les six étapes', () => nutritionFlow(render, 0)), row('Eau', `${fmt(num(p.water) || 2, 1)} L par jour`, () => sheet('Eau par jour', String(num(p.water) || 2).replace('.', ','), 'L', v => v && saveCoach({ ...coach(), water: v }).then(render), { min: 0.5, max: 8 })),
-      row('Mon concept de l’alimentation', '', () => nutritionConcept())),
-    h('h4', { class: 'p-h' }, 'Mes repères'), bodyMarks(),
-    (coach().paliers || []).length ? h('details', { class: 'fold' }, h('summary', {}, 'Mes paliers'), ...(coach().paliers || []).slice().reverse().map(x => h('div', { class: 'cb-r' }, h('span', {}, `${fmtDate(x.date).slice(0, 5)} · ${phaseOf(x.phase)[1]}`), h('b', {}, x.kcal + ' kcal')))) : '',
-    h('h4', { class: 'p-h' }, 'Musculation'), h('div', { class: 'rows' }, row('Animation de record', RECORDS.find(r => r[0] === p.record)[1], () => recordFlow(render)), row('Mon concept d’entraînement', '', () => trainingConcept())),
-    h('h4', { class: 'p-h' }, 'Appli'), h('div', { class: 'rows' }, row('Synchronisation', document.getElementById('sync').textContent, goTo('sync')), row('Mes sources', 'formules et publications', openSources),
-      row('Tout refaire à zéro', 'reprendre les réglages du début', () => { if (!confirm('Refaire tous tes réglages depuis le début ? Tes pesées et tes séances restent.')) return; saveCoach({ ...coach(), nutriDone: false, trainDone: false }).then(() => nutritionFlow(() => nutritionConcept(render), 0)); })));
+  const p = coach(), w = h('div', { class: 'profil' }), goTo = k => () => { location.hash = k; };
+  const card = (cls, icon, title, chips, items) => h('button', { type: 'button', class: `pf-card tap gb ${cls}`, onclick: () => actions(title, items) },
+    h('h4', {}, SVG(icon), title, SVG(I.chev, 'chev')), h('div', { class: 'pf-chips' }, chips.filter(Boolean).map(c => h('span', { class: 'pf-chip' }, c))));
+  const ICP = { fork: '<path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5M17 3c-2 2-2 6 0 8v10"/>', heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+    sync: '<path d="M20 11a8 8 0 0 0-14.4-4"/><path d="M4 13a8 8 0 0 0 14.4 4"/><path d="M5 3v4h4M19 21v-4h-4"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+    cam: '<rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M9 6l1.5-2h3L15 6"/>' };
+  const share = () => { const t = `FitTrack · ${phaseOf(p.phase)[1]} · ${kcalOf(p)} kcal · série de ${streak()} jours`; if (navigator.share) navigator.share({ title: 'FitTrack', text: t }).catch(() => {}); else msg(t); };
+  w.append(h('section', { class: 'pf' },
+    h('div', { class: 'pf-top' }, circBtn('back', () => { location.hash = 'weight'; }, 'Retour'),
+      h('div', { class: 'pill' }, h('button', { type: 'button', 'aria-label': 'Modifier mon prénom', onclick: () => sheet('Ton prénom', p.name || '', '', v => saveCoach({ ...coach(), name: v.slice(0, 40) }).then(render), { text: true }) }, SVG('<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.5 3.5l3 3L12 15l-4 1 1-4z"/>')),
+        h('button', { type: 'button', 'aria-label': 'Partager', onclick: share }, SVG('<path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>')))),
+    h('div', { class: 'avatar xxl' }, initials(p.name)), h('h2', { class: 'pf-name' }, p.name || 'Toi'), h('div', { class: 'pf-handle' }, '@' + (p.name || 'toi').toLowerCase().split(/\s+/)[0])));
+  // moi, pour le système
+  const sx = p.sex === 'f' ? 'Féminin' : 'Masculin';
+  w.append(h('section', { class: 'pf-card gb c-cream' }, h('h4', {}, 'Moi, pour le système'),
+    h('div', { class: 'pf-sys' },
+      h('button', { type: 'button', onclick: () => sheet('Séances par semaine', p.sessions, 'séances', v => v !== null && saveCoach({ ...coach(), sessions: Math.round(v) }).then(render), { min: 0, max: 14 }) }, h('small', {}, 'Rythme'), h('b', {}, String(num(p.sessions) || 0), h('span', {}, '/ sem.'))),
+      h('button', { type: 'button', onclick: () => nutritionFlow(render, 2) }, h('small', {}, 'Corps ', h('span', { class: 'sx' }, sx)), h('b', {}, String(num(p.height) || '–'), h('span', {}, 'cm'))),
+      h('button', { type: 'button', onclick: () => phaseSheet('maint', true) }, h('small', {}, 'Maintenance optimisée'), h('b', {}, String(num(p.maint) || '–'), h('span', {}, 'kcal')))),
+    cta('Estimer ma dépense', expenditureSheet, 'ghost')));
+  // les domaines, chacun sa couleur
+  const progs = progList().length, n = streak();
+  w.append(
+    card('c-teal', ICP.fork, 'Nutrition', [phaseOf(p.phase)[1], `${kcalOf(p) || '–'} kcal`, p.macroManual ? 'Macros à la main' : 'Macros conseillées', `Eau ${fmt(num(p.water) || 2, 1)} L`], [
+      ['Ma phase', phaseHub], ['Mes objectifs (pas, calories, macros)', myGoals], ['Calories selon les pas', goTo('steps')],
+      ['Eau par jour', () => sheet('Eau par jour', String(num(p.water) || 2).replace('.', ','), 'L', v => v && saveCoach({ ...coach(), water: v }).then(render), { min: 0.5, max: 8 })],
+      ['Mon concept de l’alimentation', () => nutritionConcept()], ['Refaire mes réglages', () => nutritionFlow(render, 0)]]),
+    card('c-orange', I.dumb, 'Musculation', [`${progs} séance${progs > 1 ? 's' : ''}`, `Record : ${RECORDS.find(r => r[0] === p.record)[1]}`, `${LIBX.length} exercices`], [
+      ['Animation de record', () => recordFlow(render)], ['Bibliothèque d’exercices', goTo('library')], ['Progression', goTo('progress')], ['Mon concept d’entraînement', () => trainingConcept()]]),
+    card('c-gold', ICP.cam, 'Suivi', [`${S.weights.length} pesées`, `${S.photos.filter(x => x.pose !== 'exercise').length} photos`, `Série de ${n} jour${n > 1 ? 's' : ''}`], [
+      ['Photos', goTo('photos')], ['Progression', goTo('progress')], ['Mes repères du corps', () => { const ov = overlay('flow'); ov.append(h('div', { class: 'f-in' }, h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Mes repères'), h('span', { class: 'circ-ph' })), bodyMarks())); }],
+      ['Mes paliers', () => { const ov = overlay('flow'); ov.append(h('div', { class: 'f-in' }, h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Mes paliers'), h('span', { class: 'circ-ph' })),
+        h('div', { class: 'cbox' }, ...((coach().paliers || []).length ? coach().paliers.slice().reverse().map(x => h('div', { class: 'cb-r' }, h('span', {}, `${fmtDate(x.date).slice(0, 5)} · ${phaseOf(x.phase)[1]}`), h('b', {}, x.kcal + ' kcal'))) : [h('p', { class: 'note' }, 'Aucun palier pour l’instant.')])))); }]]),
+    card('c-green', ICP.sync, 'Synchronisation', [{ ok: 'Synchronisé', sync: 'En cours', offline: 'Hors ligne', auth: 'Code requis', init: '…' }[SYNC.status], pendingCount() ? `${pendingCount()} en attente` : 'Rien en attente'], [['Ouvrir la synchronisation', goTo('sync')]]),
+    card('c-rose', ICP.gear, 'Appli', ['Thème sombre', 'Version 1.0'], [['Mes sources', openSources],
+      ['Tout refaire à zéro', () => { if (!confirm('Refaire tous tes réglages depuis le début ? Tes pesées et tes séances restent.')) return; saveCoach({ ...coach(), nutriDone: false, trainDone: false }).then(() => nutritionFlow(() => nutritionConcept(render), 0)); }]]));
   return w;
 }
