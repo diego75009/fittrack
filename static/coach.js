@@ -890,6 +890,13 @@ function focusView() {
   return w;
 }
 
+// une photo qui ne charge pas : je réessaie 2 fois, puis je la masque (plus d'icône « ? »)
+document.addEventListener('error', ev => {
+  const im = ev.target; if (!(im instanceof HTMLImageElement) || !/\/exo\//.test(im.src)) return;
+  const n = +(im.dataset.retry || 0);
+  if (n < 2) { im.dataset.retry = n + 1; setTimeout(() => { im.src = im.src.split('?')[0] + '?r=' + (n + 1) + Date.now() % 1000; }, 600 * (n + 1)); }
+  else im.style.visibility = 'hidden';
+}, true);
 /* ====== Fiche détaillée d'un exercice (photos et exécution de free-exercise-db) ====== */
 const TR = { level: { beginner: 'Débutant', intermediate: 'Intermédiaire', expert: 'Avancé' },
   equip: { barbell: 'Barre', dumbbell: 'Haltères', machine: 'Machine', other: 'Autre', 'body only': 'Poids du corps', cable: 'Poulie', 'e-z curl bar': 'Barre EZ', kettlebells: 'Kettlebell', 'medicine ball': 'Médecine-ball' },
