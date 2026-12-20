@@ -1641,8 +1641,24 @@ setInterval(() => { if (draft || PED) saveWip(); }, 3000);   // les molettes cha
 
 // attend qu'une synchro complète soit finie (celle lancée par initApp peut déjà tourner)
 async function syncDone() { const z = ms => new Promise(r => setTimeout(r, ms)); while (SYNC.running) await z(150); await syncNow(); while (SYNC.running) await z(150); }
+// Appareil neuf (par ex. l'app ajoutée à l'écran d'accueil de l'iPhone, qui a son propre stockage, séparé de Safari) :
+// je demande d'abord le code d'appairage pour tout récupérer depuis le PC, au lieu de repartir de zéro.
+function askPairing() {
+  return new Promise(done => {
+    const ov = overlay('flow'), inp = h('input', { class: 'qa-name', value: META.token || '', placeholder: 'ex : abcd-efgh', autocapitalize: 'off', autocomplete: 'off' });
+    const err = h('p', { class: 'note' });
+    const tryIt = async () => { META.token = inp.value.trim(); await saveMeta(); err.textContent = 'Je me connecte au PC…'; await syncDone();
+      if (SYNC.status === 'ok') { ov.close(); done(true); } else err.textContent = SYNC.status === 'auth' ? 'Code refusé : vérifie-le dans Synchro sur le PC.' : 'Le PC ne répond pas : même Wi-Fi, ./run.sh lancé ?'; };
+    ov.append(h('div', { class: 'f-in' }, h('div', { class: 'f-head' }, h('div', { class: 'f-top' }, h('span', { class: 'circ-ph' }), h('div', { class: 'f-title' }, 'Synchro'), h('span', { class: 'circ-ph' }))),
+      h('div', { class: 'ask' }, h('h3', { class: 'q' }, 'Je récupère tes données.'), h('p', { class: 'qs' }, 'Cet appareil est vide. Entre le code d’appairage affiché sur le PC (Profil › Synchronisation) : je reprends tout ce que tu avais.')),
+      inp, err, h('div', { class: 'f-foot' }, cta('Récupérer mes données', tryIt), cta('Plus tard', () => { ov.close(); done(false); }, 'ghost'))));
+    setTimeout(() => inp.focus(), 80);
+  });
+}
 initApp().then(async () => {
   await syncDone();
+  if (!META.lastSync && SYNC.status === 'auth') { if (!await askPairing()) return; }
+  if (!META.lastSync && SYNC.status !== 'ok') return;   // jamais synchronisé et PC injoignable : je ne lance pas les réglages à l'aveugle
   if (SYNC.status === 'ok' && live('workouts').length) await renameToLibrary();   // seulement à jour avec le PC, sinon au prochain lancement
   const p = coach(); if (p.nutriDone) return;
   const np = nutriDoc();
