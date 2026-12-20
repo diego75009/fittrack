@@ -39,7 +39,6 @@ UID_RE = re.compile(r"^[0-9a-zA-Z-]{8,64}$")
 
 STATIC_FILES = {
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
-    "/coach.js": ("coach.js", "text/javascript; charset=utf-8"),
     "/media.js": ("media.js", "text/javascript; charset=utf-8"),
     "/zxing-browser.min.js": ("zxing-browser.min.js", "text/javascript; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
@@ -406,6 +405,12 @@ class Handler(BaseHTTPRequestHandler):
                 name, ctype = STATIC_FILES[path]
                 with open(os.path.join(STATIC, name), "rb") as f:
                     return self.send_bytes(200, f.read(), ctype, {"Cache-Control": "no-cache"})
+            if method == "GET" and re.fullmatch(r"/coach/[0-9]{2}-[a-z]+\.js", path):
+                p = os.path.join(STATIC, "coach", path[7:])
+                if not os.path.isfile(p):
+                    return self.err(404, "Fichier introuvable")
+                with open(p, "rb") as f:
+                    return self.send_bytes(200, f.read(), "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"})
             if method == "GET" and path.startswith("/exo/") and re.fullmatch(r"/exo/[A-Za-z0-9_\-]+-[01]\.jpg", path):
                 p = os.path.join(STATIC, "exo", path[5:])
                 if not os.path.isfile(p):
