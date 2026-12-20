@@ -33,7 +33,7 @@ function regulation(d) {
 const dayTarget = d => { const r = regulation(d); return r.t ? r.t + r.adj : null; };
 // Tendance : moyenne des 7 derniers jours contre celle d'il y a `span` jours (au moins 3 pesées de chaque côté)
 function trend(end, span = 7) {
-  const win = e => S.weights.filter(r => r.date > addDays(e, -7) && r.date <= e).map(r => r.kg);
+  const win = e => S.weights.filter(r => r.date > addDays(e, -7) && r.date <= e && !ignoredW(r.date)).map(r => r.kg);
   const a = win(end), b = win(addDays(end, -span));
   if (a.length < 3 || b.length < 3) return null;
   const m1 = mean(a), m0 = mean(b), wk = (m1 - m0) / (span / 7);
@@ -55,7 +55,7 @@ function coachPoint() {
   const every = p.phase === 'bulk' ? 28 : 7, since = p.lastDecision ? dayNum(t) - dayNum(p.lastDecision) : 999;
   const base = { p, k, m, every };
   if (p.pause) {
-    if (t < p.pause.until) return { ...base, wait: dayNum(p.pause.until) - dayNum(t), title: 'Pause en cours', text: `Tu manges à ta maintenance jusqu’au ${fmtDate(p.pause.until).slice(0, 5)}. Ensuite je te ramène à ${p.pause.back} kcal.` };
+    if (t < p.pause.until) return { ...base, prop: { kcal: k, patch: {} }, wait: dayNum(p.pause.until) - dayNum(t), title: 'Pause en cours', text: `Tu manges à ta maintenance jusqu’au ${fmtDate(p.pause.until).slice(0, 5)}. Ensuite je te ramène à ${p.pause.back} kcal.` };
     return { ...base, prop: { kcal: p.pause.back, patch: { pause: null } }, title: 'Fin de la pause', text: `Ta pause est finie : je te propose de reprendre ta descente à ${p.pause.back} kcal.` };
   }
   if (p.reset) {
@@ -84,10 +84,14 @@ function coachPoint() {
       return P(k, r > -0.5 ? 'Ton poids baisse encore : on garde ce palier tant qu’il ne stagne pas.' + tired : 'Tu es dans le rythme de 0,5 à 1 % par semaine : on garde ce palier.' + tired);
     }
     case 'up':
-      return r <= 0.1 ? P(k + PALIER, 'Ton poids ne remonte pas : je remonte d’un palier.') : P(k - PALIER, `Ton poids monte : ta maintenance est le palier d’avant, ${k - PALIER} kcal.`, { maint: k - PALIER, phase: 'maint' });
+      if (r < -0.25) return P(k, 'Ton poids baisse : on ne touche à rien.');
+      if (r <= 0.25) return P(k + PALIER, 'Ton poids stagne : je remonte d’un palier.');
+      if (m && k + PALIER >= m) return P(k - PALIER, `Ton poids monte à 200 kcal de ta maintenance optimisée : ta maintenance est le palier d’avant, ${k - PALIER} kcal.`, { maint: k - PALIER, phase: 'maint' });
+      return P(k, 'Ton poids monte : je ne touche à rien jusqu’à ce qu’il stagne.');
     case 'reverse':
-      if (m && k + PALIER >= m) return P(m, `Tu as comblé ton déficit : tu arrives à ta maintenance, ${m} kcal.`, { phase: 'maint' });
-      return r <= 0.1 ? P(k + PALIER, 'Ton poids ne monte pas : je comble le déficit d’un palier de plus.') : P(k, 'Ton poids monte un peu : on garde ce palier une semaine de plus.');
+      if (r <= 0.25) return P(k + PALIER, r < -0.25 ? 'Ton poids baisse : je comble le déficit d’un palier de plus.' : 'Ton poids stagne : je comble le déficit d’un palier de plus.');
+      if (m && k + PALIER >= m) return { ...P(k + PALIER, 'Ton poids monte, à 200 kcal de ta maintenance : je te propose +200 pour vérifier. Si c’est ta maintenance, dis-le-moi.'), isMaint: true };
+      return P(k, 'Ton poids monte : je ne touche à rien jusqu’à ce qu’il stagne.');
     case 'bulk': {
       const mo = weeksIn(p) / 4.35, end = mo >= 8 ? ' Ça fait 8 mois : ta prise de masse arrive à son terme.' : mo < 4 ? ` Mois ${Math.floor(mo) + 1} sur 4 à 8.` : ` Mois ${Math.floor(mo) + 1} : tu peux finir entre 4 et 8 mois.`;
       return P(k, `Point des 28 jours : ${sign(tr.delta, 2)} kg sur le mois. Tu restes à ta maintenance + 200 kcal.` + end);
@@ -142,6 +146,111 @@ function compareDay(d) {
   return best;
 }
 
+/* ====== Phases guidées : ce que je fais chaque matin, et après ====== */
+// pesées ignorées (blessure, maladie, voyage) : elles ne comptent plus dans la tendance
+const ignoredW = d => { const ig = coach().ignore; return !!(ig && d >= ig.from && (!ig.until || d <= ig.until)); };
+const PH_GUIDE = {
+  up: { cta: 'Remonter mes calories', head: ['Tu ', ['remontes vers ta maintenance'], ' optimisée, 200 kcal à la fois.'],
+    small: 'C’est la phase qui suit une descente : tu remontes pour récupérer. Une fois ton palier retrouvé, la descente pourra reprendre, et ce cycle peut se répéter autant qu’il le faut.',
+    rules: [['baisse', 'on ne touche à rien'], ['stagne', '+200 kcal'], ['monte', [['Je ne touche à rien'], ' jusqu’à ce que ton poids stagne, sauf à 200 kcal près de ta maintenance optimisée : là, ', ['ta maintenance est le palier d’avant']]]],
+    after: ['Une fois ta maintenance retrouvée, ', ['tu passes en Maintenance'], ' le temps de récupérer. Quand tu es prêt, tu peux ', ['reprendre une descente'], ' depuis ce nouveau palier.'] },
+  reverse: { cta: 'Commencer mon régime inversé', head: ['Tu ', ['combles le déficit'], ' jusqu’à ta maintenance, 200 kcal à la fois.'],
+    small: 'C’est la phase la plus délicate de la méthode : sois rigoureux sur tes calories, au plus près de ton objectif.',
+    rules: [['baisse', '+200 kcal'], ['stagne', '+200 kcal'], ['monte', [['Je ne touche à rien'], ' jusqu’à ce que ton poids stagne, sauf à 200 kcal près de ta maintenance optimisée : là, ', ['je te propose +200 pour vérifier'], ', encore et encore, jusqu’à ce que tu me dises que c’est ta maintenance.']]],
+    after: ['Quand tu me dis que c’est ta maintenance, ', ['tu passes en Maintenance'], ' : je ne corrige plus que si ton poids dérive.'] },
+  cut: { cta: 'Commencer ma descente', head: ['Tu ', ['descends à ton rythme'], ', 0,5 à 1 % de ton poids par semaine.'],
+    small: 'Tu pars de ta maintenance moins 200 kcal, et je ne descends d’un palier que quand ton poids stagne.',
+    rules: [['baisse', 'on ne touche à rien'], ['stagne', '−200 kcal'], ['monte', '−200 kcal']],
+    after: ['Quand la fatigue s’installe ou que tu ne perds plus, ', ['remonte tes calories'], ', fais une ', ['Diet Break'], ' ou un ', ['Reset'], '.'] },
+  search: { cta: 'Chercher ma maintenance', head: ['Tu cherches ', ['le plus haut apport'], ' avec lequel ton poids reste stable.'],
+    small: 'Je monte par paliers de 200 kcal (50 g de glucides) tant que ton poids ne monte pas.',
+    rules: [['baisse', '+200 kcal'], ['stagne', '+200 kcal'], ['monte', [['Ta maintenance optimisée est le palier d’avant'], ' : je te propose de passer en Maintenance.']]],
+    after: ['Une fois ta maintenance trouvée, ', ['tu y vis'], ', ou tu repars en descente ou en prise de masse à partir d’elle.'] },
+  maint: { cta: 'Passer en maintenance', head: ['Tu vis à ', ['ta maintenance optimisée'], '.'],
+    small: 'Tu manges au plus haut apport où ton poids reste stable. Je ne corrige que s’il dérive.',
+    rules: [['baisse', '+200 kcal'], ['stagne', 'on ne touche à rien'], ['monte', '−200 kcal']],
+    after: ['Quand tu veux bouger, tu repars en ', ['descente'], ' ou en ', ['prise de masse'], ' à partir de ta maintenance.'] },
+  bulk: { cta: 'Commencer ma prise de masse', head: ['Tu prends du poids ', ['doucement'], ', 200 kcal au-dessus de ta maintenance.'],
+    small: 'Sur 4 à 8 mois, avec un point tous les 28 jours.',
+    rules: [['baisse', 'on ne touche à rien'], ['stagne', 'on ne touche à rien'], ['monte', 'on ne touche à rien : on fait le point tous les 28 jours']],
+    after: ['Au bout de 4 à 8 mois, ', ['tu finis ta prise de masse'], ' : une descente pour sécher, ou la maintenance.'] },
+};
+const rich = parts => parts.map(x => Array.isArray(x) ? h('b', {}, ...rich(x)) : x);
+function phaseSheet(target) {
+  const p = coach(), k = num(p.kcal) || kcalOf(p), to = startKcal(p, target), G = PH_GUIDE[target], ph = phaseOf(target);
+  const ov = overlay('flow phs-ov'); let tab = 0;
+  const adv = adviceMacros({ ...p, phase: target, kcal: to }, to) || { P: 0, L: 0, F: 0 }, M = { ...adv };
+  const carbs = () => Math.max(0, Math.round((to - 4 * M.P - 9 * M.L) / 4));
+  const b = bodyOf(p), per = (g, ref) => ref ? `${fmt(g / ref, 1)} g par kilo` : '';
+  const draw = () => {
+    const cg = h('b', { class: 'num' }, String(carbs()));
+    const mrow = (label, key, sub) => h('div', { class: 'row' }, h('div', {}, h('b', {}, label), h('small', {}, sub)), h('label', { class: 'slant' },
+      h('input', { inputmode: 'numeric', value: String(M[key]), oninput: e => { const v = num(e.target.value); if (v !== null && v >= 0 && v < 1000) { M[key] = Math.round(v); cg.textContent = String(carbs()); } } }), h('span', {}, 'g')));
+    ov.replaceChildren(h('div', { class: 'f-in' },
+      h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('span', {}, ''), circBtn('info', openSources, 'Mes sources')),
+      h('section', { class: 'phs-hero' }, h('h2', { class: 'fo-name' }, ph[1]), h('div', { class: 'pe-type' }, ph[2]),
+        h('p', { class: 'phs-now' }, h('b', {}, 'Dès aujourd’hui'), ' : les jours déjà passés gardent leurs objectifs.'),
+        h('div', { class: 'phs-k' }, h('span', { class: 'num dim' }, String(k)), h('span', { class: 'phs-arr' }, '→'), h('b', { class: 'num' }, String(to)), h('small', {}, 'kcal'))),
+      h('p', { class: 'note' }, 'Je te conseille cette répartition de tes calories. Touche un chiffre pour l’ajuster.'),
+      h('div', { class: 'rows' }, mrow('Protéines', 'P', per(adv.P, b && b.ref)), mrow('Lipides', 'L', per(adv.L, b && b.ref)),
+        h('div', { class: 'row' }, h('div', {}, h('b', {}, 'Glucides'), h('small', {}, 'le reste de tes calories')), h('span', { class: 'rv' }, cg, ' g')),
+        mrow('Fibres', 'F', '15 g pour 1000 kcal')),
+      h('p', { class: 'mp-say phs-say' }, ...G.head.map(x => Array.isArray(x) ? h('em', { class: 'teal' }, x[0]) : x)), h('p', { class: 'note' }, G.small),
+      h('div', { class: 'ctabs' }, ['Chaque matin', 'Et après'].map((t, i) => h('button', { type: 'button', class: i === tab ? 'on' : '', onclick: () => { tab = i; draw(); } }, t))),
+      tab === 0 ? h('div', { class: 'cbox phs-rules' }, G.rules.map(([w, t]) => h('div', { class: 'phs-r' },
+          h('span', { class: 'phs-w ' + w }, { baisse: '↓', stagne: '→', monte: '↑' }[w], ' Le poids ', w), h('span', { class: 'phs-t' }, ...(Array.isArray(t) ? rich(t) : [h('b', {}, t)])))),
+        h('p', { class: 'cb-f' }, 'Un palier, c’est 200 kcal (par exemple +50 g de glucides). Après chaque changement, laisse passer quelques jours avant de juger : l’eau peut masquer la vraie tendance de ton poids.'))
+        : h('div', { class: 'cbox' }, h('p', { class: 'cb-f big' }, ...rich(G.after))),
+      disclaimer('Je ne suis pas un dispositif médical : ces chiffres sont des estimations, pas un avis médical.'),
+      h('div', { class: 'f-foot' }, cta(G.cta, async () => {
+        const manual = M.P !== adv.P || M.L !== adv.L || M.F !== adv.F;
+        await applyKcal(to, { phase: target, phaseStart: today(), pause: null, reset: null, ...(manual ? { macroManual: true, P: M.P, L: M.L, F: M.F } : { macroManual: false, P: null, L: null, F: null }) }, ph[1]);
+        ov.close(); }), cta('Pas maintenant', () => ov.close(), 'ghost'))));
+  };
+  draw();
+}
+// « Depuis quand ? » : je touche le premier jour (pause ou pesées à ignorer)
+function sinceSheet(o) {
+  const ov = overlay('flow'), days = Array.from({ length: o.n }, (_, i) => addDays(today(), i - o.n + 1)); let sel = today();
+  const vals = days.map(o.val), max = Math.max(1, ...vals.filter(v => v != null)), min = o.kind === 'kg' ? Math.min(...vals.filter(v => v != null)) - .5 : 0;
+  const draw = () => ov.replaceChildren(h('div', { class: 'f-in' },
+    h('div', { class: 'f-head' }, h('div', { class: 'f-top' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, o.title), h('span', { class: 'circ-ph' }))),
+    h('div', { class: 'ask' }, h('h3', { class: 'q' }, o.q), h('p', { class: 'qs' }, o.sub)),
+    h('div', { class: 'since ' + o.kind }, days.map((d, i) => { const v = vals[i], on = d >= sel;
+      return h('button', { type: 'button', class: 'sc-d' + (on ? ' on' : '') + (d === sel ? ' first' : ''), onclick: () => { sel = d; draw(); } },
+        h('span', { class: 'sc-bar' }, v == null ? '' : o.kind === 'kg' ? h('i', { class: 'dot', style: `bottom:${((v - min) / ((max - min) || 1)) * 80 + 5}%` }, h('em', {}, fmt(v, 1))) : h('i', { style: `height:${v / max * 100}%` })),
+        h('small', {}, ['D', 'L', 'M', 'M', 'J', 'V', 'S'][new Date(d + 'T00:00:00').getDay()]), h('b', {}, String(+d.slice(8)))); })),
+    h('p', { class: 'note' }, o.hint),
+    h('div', { class: 'f-foot' }, cta(sel === today() ? 'À partir d’aujourd’hui' : `À partir du ${fmtDate(sel).slice(0, 5)}`, () => { ov.close(); o.done(sel); }), cta('Pas maintenant', () => ov.close(), 'ghost'))));
+  draw();
+}
+function dietBreak() {
+  const p = coach(), k = num(p.kcal) || kcalOf(p), m = num(p.maint) || k + PALIER;
+  sinceSheet({ title: 'Diet Break', q: 'Depuis quand es-tu en pause ?', sub: 'Tes 14 derniers jours de calories.', n: 14, kind: 'kcal', val: d => dayData(d).kcal ?? baseTarget(d),
+    hint: `Touche le premier jour de ta pause. Pendant 2 semaines, tu manges à ta maintenance (${m} kcal), puis je te ramène à ${k} kcal.`,
+    done: from => applyKcal(m, { pause: { from, until: addDays(from, 14), back: k } }, 'Diet Break') });
+}
+function ignoreWeights() {
+  sinceSheet({ title: 'Pesées', q: 'Depuis quand ?', sub: 'Tes 7 derniers jours de pesées.', n: 7, kind: 'kg', val: d => (S.weights.find(r => r.date === d) || {}).kg ?? null,
+    hint: 'Touche le premier jour à ignorer : celui où ton poids a commencé à monter, ou aujourd’hui. Je ne les compte plus dans ta tendance jusqu’à ce que tu reprennes.',
+    done: from => { const p = coach(); applyKcal(num(p.kcal) || kcalOf(p), { ignore: { from } }, 'pesées ignorées'); } });
+}
+function phaseChoices() {
+  const p = coach(), ph = p.phase, ig = p.ignore && !p.ignore.until;
+  const o = (t, s, fn) => h('button', { type: 'button', class: 'mp-o', onclick: fn }, h('b', {}, t), s ? h('small', {}, s) : '');
+  const list = [];
+  if (ph === 'cut') list.push(o('Remonter mes calories', 'Je suis épuisé et je ne perds plus', () => phaseSheet('up')), o('Commencer mon régime inversé', 'J’ai retrouvé la composition que je voulais', () => phaseSheet('reverse')));
+  if (ph === 'cut' && !p.pause && !p.reset) list.push(o('Diet Break', 'J’ai besoin d’une pause', dietBreak), o('Reset', 'Une descente puis une remontée', () => actions('Reset', [4, 6].map(n => [`Sur ${n} semaines`, () => { const k = num(p.kcal) || kcalOf(p); applyKcal(k - PALIER, { reset: { start: today(), base: k, weeks: n } }, 'Reset'); }]))));
+  if (ph === 'up' || ph === 'reverse') list.push(o('C’est ma maintenance', 'Mon poids est stable à ce palier', () => phaseSheet('maint')), o('Reprendre ma descente', 'Je suis prêt à repartir', () => phaseSheet('cut')));
+  if (ph === 'maint' || ph === 'search') list.push(o('Commencer une descente', 'Perdre du gras en mangeant moins', () => phaseSheet('cut')), o('Commencer une prise de masse', 'Prendre du poids', () => phaseSheet('bulk')));
+  if (ph === 'bulk') list.push(o('Finir ma prise de masse', 'Passer en descente ou en maintenance', () => actions('Et maintenant ?', [['Une descente', () => phaseSheet('cut')], ['La maintenance', () => phaseSheet('maint')]])));
+  list.push(ig ? o('Reprendre mes pesées', `Ignorées depuis le ${fmtDate(p.ignore.from).slice(0, 5)}`, () => applyKcal(num(p.kcal) || kcalOf(p), { ignore: { ...p.ignore, until: addDays(today(), -1) } }, 'pesées reprises'))
+    : o('Ignorer mes pesées', 'Je suis blessé, malade, en voyage…', ignoreWeights));
+  list.push(o('Modifier mes objectifs moi-même', '', () => nutritionFlow(render, 4)));
+  return h('section', { class: 'mp-choices' }, h('div', { class: 'mp-k' }, 'Ma phase'), ...list,
+    h('button', { type: 'button', class: 'lnk', onclick: () => phaseSheet(ph) }, `Revoir comment marche la ${phaseOf(ph)[1].toLowerCase()}`));
+}
+
 /* ====== écran d'accueil ====== */
 function viewHome() {
   const d = dayView || today(), isToday = d === today(), x = dayData(d), p = coach();
@@ -189,15 +298,13 @@ function viewHome() {
     const opt = (t, s2, fn, main) => h('button', { type: 'button', class: 'mp-o' + (main ? ' main' : ''), onclick: fn }, h('b', {}, t), s2 ? h('small', {}, s2) : '');
     if (c.prop && (up || dn)) box.append(opt(up ? 'Monter mes calories' : 'Baisser mes calories', `${k} → ${nk} kcal`, () => applyKcal(nk, c.prop.patch, c.title), true));
     else if (c.prop && c.prop.patch && Object.keys(c.prop.patch).length) box.append(opt('Valider', c.title, () => applyKcal(nk, c.prop.patch, c.title), true));
-    box.append(opt('Ignorer mes pesées', 'Je suis blessé, malade, en voyage…', () => applyKcal(k, {}, 'pesées ignorées')),
-      opt('Ne rien changer', `Je garde mes ${k} kcal`, () => applyKcal(k, {}, 'gardé')));
-    if (p.phase === 'cut' && !p.pause && !p.reset) box.append(
-      opt('Diet Break', 'J’ai besoin d’une pause', () => actions('Pause à ta maintenance', [1, 2].map(n => [`${n} semaine${n > 1 ? 's' : ''} à ${num(p.maint) || k + PALIER} kcal`, () => applyKcal(num(p.maint) || k + PALIER, { pause: { until: addDays(today(), 7 * n), back: k } }, 'pause')]))),
-      opt('Reset', 'Une descente puis une remontée', () => actions('Reset', [4, 6].map(n => [`Sur ${n} semaines`, () => applyKcal(k - PALIER, { reset: { start: today(), base: k, weeks: n } }, 'reset')]))));
+    if (c.isMaint) box.append(opt('C’est ma maintenance', `Je reste à ${k} kcal`, () => applyKcal(k, { phase: 'maint', maint: k }, 'maintenance trouvée')));
+    box.append(opt('Ne rien changer', `Je garde mes ${k} kcal`, () => applyKcal(k, {}, 'gardé')));
     box.append(h('div', { class: 'mp-man' }, h('button', { type: 'button', class: 'lnk', onclick: () => applyKcal(k - PALIER, {}, 'à la main') }, `−${PALIER} kcal`),
       h('span', { class: 'muted' }, 'à la main'), h('button', { type: 'button', class: 'lnk', onclick: () => applyKcal(k + PALIER, {}, 'à la main') }, `+${PALIER} kcal`)));
     w.append(box);
   }
+  if (p.nutriDone) w.append(phaseChoices());
   // historique replié
   const old = VIEW_WEIGHT_OLD(); [old.querySelector('form.bigform'), old.querySelector('.hero')].forEach(e => e && e.remove());
   w.append(h('section', { class: 'pc pc-hist' }, ...old.childNodes));
