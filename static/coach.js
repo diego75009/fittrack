@@ -1270,7 +1270,7 @@ function editEntry(d, e) {
 /* ====== ajouter un repas ====== */
 // pick(item, grams|portions) : sert aussi à remplir une recette
 function addMeal(d, hour, pick) {
-  const ov = overlay('flow nu-add'); let tab = pick ? 1 : 0, q = '', res = null, busy = false, hh = hour ?? new Date().getHours();
+  const ov = overlay('flow nu-addov'); let tab = pick ? 1 : 0, q = '', res = null, busy = false, hh = hour ?? new Date().getHours();
   const log = async (item, qty, isRecipe) => {
     const vals = isRecipe ? Object.fromEntries(NK.map(k => [k, (item.per[k] || 0) * qty])) : scale(item.per100, qty);
     if (pick) { ov.close(); return pick(item, qty); }
