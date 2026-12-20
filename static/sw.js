@@ -1,7 +1,7 @@
 // Service worker FitTrack : l'appli s'ouvre même sans réseau.
 // Réseau d'abord (toujours la dernière version quand le PC répond), cache en secours si hors ligne ou trop lent.
-const CACHE = 'fittrack-shell-v8';
-const SHELL = ['/', '/media.js', '/zxing-browser.min.js', '/coach.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png'];
+const CACHE = 'fittrack-shell-v11';
+const SHELL = ['/', '/media.js', '/zxing-browser.min.js', '/coach/01-base.js', '/coach/02-reglages.js', '/coach/03-accueil.js', '/coach/04-musculation.js', '/coach/05-seance.js', '/coach/06-bibliotheque.js', '/coach/07-programmes.js', '/coach/08-nutrition.js', '/coach/09-pages.js', '/coach/10-app.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -12,7 +12,10 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   // photos d'exercices : depuis le cache d'abord (elles ne changent jamais), pour la salle sans réseau
   if (e.request.method === 'GET' && u.origin === location.origin && u.pathname.startsWith('/exo/')) {
-    e.respondWith(caches.open('fittrack-exo').then(async c => (await c.match(e.request)) || fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; })));
+    // réessaie 2 fois si le réseau flanche (Wi-Fi, réveil du téléphone) avant d'abandonner
+    const get = async (n) => { try { const r = await fetch(e.request.url, { cache: 'no-store' }); if (!r.ok && n) throw new Error(r.status); return r; }
+      catch (err) { if (!n) throw err; await new Promise(z => setTimeout(z, 700)); return get(n - 1); } };
+    e.respondWith(caches.open('fittrack-exo').then(async c => (await c.match(e.request, { ignoreSearch: true })) || get(2).then(r => { if (r.ok) c.put(e.request.url.split('?')[0], r.clone()); return r; })));
     return;
   }
   if (e.request.method !== 'GET' || u.origin !== location.origin || !SHELL.includes(u.pathname)) return;
