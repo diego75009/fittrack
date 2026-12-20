@@ -46,14 +46,14 @@ function comparePhotos(a, b) {
 function pickPhoto(except, onPick) {
   const ov = overlay('flow'), all = S.photos.filter(p => p.pose !== 'exercise' && p.id !== except.id).sort((a, b) => cmp(b.date, a.date));
   ov.append(h('div', { class: 'f-in' }, h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Comparer avec'), h('span', { class: 'circ-ph' })),
-    h('div', { class: 'ph-grid' }, all.map(p => h('button', { type: 'button', class: 'ph-t', onclick: () => { ov.close(); onPick(p); } }, h('img', { src: photoSrc(p), alt: '', loading: 'lazy' }), h('span', {}, fmtDate(p.date).slice(0, 5)))))));
+    h('div', { class: 'ph-grid' }, all.map(p => h('button', { type: 'button', class: 'phx-t', onclick: () => { ov.close(); onPick(p); } }, h('img', { src: photoSrc(p), alt: '', loading: 'lazy' }), h('span', {}, fmtDate(p.date).slice(0, 5)))))));
 }
 function addPhotos() {
   const ov = overlay('flow'), st = { date: today(), pose: PH_POSE, note: '', files: [] };
   const fin = h('input', { type: 'file', accept: 'image/*', multiple: true, style: 'display:none', onchange: e => { st.files = [...e.target.files]; draw(); } });
   const draw = () => ov.replaceChildren(h('div', { class: 'f-in' }, h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Nouvelles photos'), h('span', { class: 'circ-ph' })), fin,
     h('button', { type: 'button', class: 'nu-dash', onclick: () => fin.click() }, st.files.length ? `${st.files.length} photo${st.files.length > 1 ? 's' : ''} choisie${st.files.length > 1 ? 's' : ''} · changer` : '+ Prendre ou choisir des photos'),
-    st.files.length ? h('div', { class: 'ph-grid' }, st.files.map(f => h('div', { class: 'ph-t' }, h('img', { src: URL.createObjectURL(f), alt: '' })))) : '',
+    st.files.length ? h('div', { class: 'ph-grid' }, st.files.map(f => h('div', { class: 'phx-t' }, h('img', { src: URL.createObjectURL(f), alt: '' })))) : '',
     h('div', { class: 'fo-k' }, 'Pose'), h('div', { class: 'chips' }, Object.entries(POSE_L).map(([k, t]) => h('button', { type: 'button', class: 'chip' + (st.pose === k ? ' sel' : ''), onclick: () => { st.pose = k; draw(); } }, t))),
     h('div', { class: 'fo-k' }, 'Date'), h('input', { class: 'qa-name', type: 'date', value: st.date, max: today(), oninput: e => { st.date = e.target.value; } }),
     h('div', { class: 'fo-k' }, 'Description'), h('input', { class: 'qa-name', placeholder: 'Facultatif — lumière, moment, remarque…', value: st.note, oninput: e => { st.note = e.target.value; } }),
@@ -64,7 +64,7 @@ function addPhotos() {
   draw();
 }
 function viewPhotos2() {
-  const w = h('div', { class: 'ph' }), all = S.photos.filter(p => p.pose !== 'exercise').sort((a, b) => cmp(a.date, b.date) || cmp(a.id, b.id));
+  const w = h('div', { class: 'phs' }), all = S.photos.filter(p => p.pose !== 'exercise').sort((a, b) => cmp(a.date, b.date) || cmp(a.id, b.id));
   const poses = Object.keys(POSE_L).filter(k => all.some(p => p.pose === k)); if (poses.length && !poses.includes(PH_POSE)) PH_POSE = poses[0];
   const mine = all.filter(p => p.pose === PH_POSE);
   w.append(h('div', { class: 'pg-bar' }, circBtn('back', () => { location.hash = 'profil'; }, 'Retour'), h('div', { class: 'f-title' }, 'Photos'), h('button', { type: 'button', class: 'circ', 'aria-label': 'Ajouter des photos', onclick: addPhotos }, SVG(IC.plus))));
@@ -83,7 +83,7 @@ function viewPhotos2() {
   const byM = {}; all.slice().reverse().forEach(p => { const m = p.date.slice(0, 7); (byM[m] = byM[m] || []).push(p); });
   const flat = all.slice().reverse();
   Object.entries(byM).forEach(([m, ps]) => { w.append(h('div', { class: 'fo-k' }, `${MOIS[+m.slice(5) - 1]} ${m.slice(0, 4)}`),
-    h('div', { class: 'ph-grid' }, ps.map(p => h('button', { type: 'button', class: 'ph-t', onclick: () => photoViewer(flat, flat.indexOf(p)) }, h('img', { src: photoSrc(p), alt: '', loading: 'lazy' }), h('span', {}, `${fmtDate(p.date).slice(0, 5)} · ${POSE_L[p.pose] || ''}`))))); });
+    h('div', { class: 'ph-grid' }, ps.map(p => h('button', { type: 'button', class: 'phx-t', onclick: () => photoViewer(flat, flat.indexOf(p)) }, h('img', { src: photoSrc(p), alt: '', loading: 'lazy' }), h('span', {}, `${fmtDate(p.date).slice(0, 5)} · ${POSE_L[p.pose] || ''}`))))); });
   return w;
 }
 
@@ -106,7 +106,7 @@ function viewProgress2() {
   w.append(h('div', { class: 'pg-bar' }, circBtn('back', () => { location.hash = 'workouts'; }, 'Retour'), h('div', { class: 'f-title' }, 'Progression'), circBtn('info', openSources, 'Mes sources')),
     h('div', { class: 'ctabs' }, [['muscles', 'Mes muscles'], ['exos', 'Mes exercices'], ['records', 'Mes records']].map(([k, t]) => h('button', { type: 'button', class: k === PR_VIEW ? 'on' : '', onclick: () => { PR_VIEW = k; render(); } }, t))));
   if (PR_VIEW === 'muscles') {
-    w.append(h('section', { class: 'mtd-hero' }, h('div', { class: 'pg-figs' }, volFig('front', st.per), volFig('back', st.per)),
+    w.append(h('section', { class: 'mt-hero' }, h('div', { class: 'pg-figs' }, volFig('front', st.per), volFig('back', st.per)),
       h('div', { class: 'vol-leg' }, [['v1', 'Maintenance 3–5'], ['v2', 'Modéré 6–12'], ['v3', 'Priorité 13+']].map(([c, t]) => h('span', {}, h('i', { class: c }), t))),
       h('p', { class: 'mt-stats' }, `${st.sets} séries par semaine · ${Object.keys(st.per).length} muscles travaillés`)));
     w.append(h('div', { class: 'fo-k' }, 'Séries par muscle et par semaine'));
