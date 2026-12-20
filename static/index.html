@@ -724,6 +724,43 @@ button.streak{background:none;padding:0;color:#777}
 .since.kg .sc-d.on .dot{background:var(--cream)}
 .sc-d small{font-size:11px}.sc-d b{font-size:13px;color:#cfcac0}.sc-d.first b{color:var(--gold);text-decoration:underline}
 .sc-d.on{background:rgba(255,255,255,.04)}
+/* ===== Charte FitTrack : couleurs et polices fixes (voir docs/charte-graphique.pdf) ===== */
+:root{
+  /* fonds */ --bg:#0d0d0d;--card:#0a0a0a;--surface-1:#171717;--surface-2:#1f1f1f;--surface-3:#262626;--line:#2a2a2a;
+  /* textes */ --text:#f3eee4;--text-2:#cfcac0;--text-3:#8f8b84;--text-4:#6d6a65;
+  /* accents, un par domaine */ --cream:#f3eee4;--teal:#4fb3ae;--gold:#e8c062;--orange:#f0973a;--red:#e0482e;--green:#4cc76a;--protein:#c8553d;--rose:#e8485a;
+  /* dégradés */ --grad-gold:linear-gradient(90deg,#f6d466,#ef9438);--grad-fire:linear-gradient(90deg,#f03a22,#f0a03a);
+  /* polices */ --font:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+}
+/* carte à bordure dégradée : la couleur vient de --gc (une par domaine) */
+.gb{position:relative;border:2px solid transparent !important;background:linear-gradient(var(--gb-bg,var(--card)),var(--gb-bg,var(--card))) padding-box,linear-gradient(100deg,var(--gc,var(--cream)) 0%,color-mix(in srgb,var(--gc,var(--cream)) 35%,transparent) 45%,transparent 75%) border-box !important}
+.gb::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,color-mix(in srgb,var(--gc,var(--cream)) 16%,transparent),transparent 55%)}
+.gb>*{position:relative}
+.c-teal{--gc:var(--teal)}.c-gold{--gc:var(--gold)}.c-orange{--gc:var(--orange)}.c-red{--gc:var(--red)}.c-green{--gc:var(--green)}.c-cream{--gc:var(--cream)}.c-rose{--gc:var(--rose)}
+.nu-sum.gb{border-radius:24px;margin:0 0 24px}.nu-meal{border-radius:22px;padding:4px 16px 6px;margin:0 0 12px}.nu-meal .nu-e:last-child{border-bottom:0}.nu-meal .nu-h{margin:10px 0 2px}
+.cta.gb{--gb-bg:#090909}
+/* Profil */
+.pf{margin:calc(-10px - env(safe-area-inset-top)) -20px 0;padding:calc(14px + env(safe-area-inset-top)) 20px 10px;background:linear-gradient(180deg,#3a2a1f 0%,#1d1611 38%,var(--bg) 70%)}
+.pf-top{display:flex;justify-content:space-between;align-items:center}
+.pf .avatar.xxl{width:120px;height:120px;font-size:40px;margin:26px 0 18px;border:5px solid #1a1a1a;box-shadow:0 0 0 1px #2c2c2c}
+.pf-name{font-family:var(--wide);font-size:min(11vw,52px);line-height:1;text-transform:uppercase;margin:0}
+.pf-handle{font-family:var(--wide);color:var(--text-3);font-size:16px;text-transform:uppercase;margin:12px 0 24px}
+.pf-card{border-radius:26px;padding:20px;margin:0 0 16px}
+.pf-card h4{font-family:var(--wide);font-size:18px;text-transform:uppercase;margin:0 0 14px;display:flex;align-items:center;gap:12px}
+.pf-card h4 svg{width:26px;height:26px;fill:none;stroke:var(--gc);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pf-card h4 .chev{margin-left:auto}
+.pf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pf-chip{font-family:var(--wide);font-size:13px;text-transform:uppercase;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--gc) 18%,#111);color:var(--text)}
+.pf-sys{display:grid;grid-template-columns:1fr 1.15fr 1.3fr;margin:4px 0 18px}
+.pf-sys>button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:4px;padding:0 10px;background:none;border-radius:0;color:var(--text);text-align:left;min-width:0}
+.pf-sys>button+button{border-left:1px solid #2a2a2a}
+.pf-sys small{font-family:var(--wide);font-size:12px;text-transform:uppercase;color:var(--text-3);line-height:1.25}
+.pf-sys b{font-family:var(--wide);font-size:min(8vw,36px);line-height:1}.pf-sys b span{font-family:var(--font);font-size:14px;color:var(--text-3);margin-left:4px}
+.pf-sys .sx{font-family:var(--font);font-size:14px;color:var(--text-2);text-transform:none}
+.pf .cta.ghost{margin:0}
+.pf-card.tap{display:block;width:100%;text-align:left;color:var(--text);cursor:pointer}
+.exp-r{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #222;font-size:15px}.exp-r b{font-family:var(--wide)}
+.exp-r.tot{border:0;font-size:18px;padding-top:14px}.exp-r.tot b{color:var(--teal);font-size:24px}
 /* Profil */
 .p-id{display:flex;align-items:center;gap:16px;margin:0 0 10px}.p-id b{display:block;font-size:22px;font-weight:800}.p-id small{font-size:15px}
 .p-h{font-family:var(--wide);font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:30px 0 0}
