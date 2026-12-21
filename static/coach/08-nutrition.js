@@ -7,6 +7,11 @@ const NK = NUT.map(x => x[0]);
 // une couleur par carte (charte : bordure dégradée)
 const NCOL = ['c-teal', 'c-gold', 'c-orange', 'c-rose', 'c-green', 'c-cream'];
 const colOf = key => NCOL[[...String(key)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % NCOL.length];
+// les repas de la journée ; un aliment noté avant cette fonction est rangé selon son heure
+const MEALS = [['pdj', 'Petit-déjeuner'], ['dej', 'Déjeuner'], ['din', 'Dîner']];
+const mealByHour = hr => hr == null ? 'din' : hr < 11 ? 'pdj' : hr < 16 ? 'dej' : 'din';
+const mealOf = e => MEALS.some(m => m[0] === e.meal) ? e.meal : mealByHour(e.h);
+const mealName = m => (MEALS.find(x => x[0] === m) || MEALS[2])[1];
 const foodDoc = d => { const x = D.settings.get('food:' + d); return x && !x.deleted ? { entries: [], ...x.data } : { entries: [] }; };
 const saveFood = (d, f) => putDoc('settings', 'food:' + d, f);
 const r1 = x => Math.round(x * 10) / 10;
@@ -100,13 +105,18 @@ function viewNutri() {
     h('button', { type: 'button', class: 'circ', disabled: isToday, onclick: () => go(1), 'aria-label': 'Jour suivant' }, SVG(I.chev))));
   // le total du jour : bloc classique, sans dégradé
   w.append(daySum(t, tg));
-  w.append(h('div', { class: 'fo-k' }, 'Repas'));
   if (f.fast) w.append(h('p', { class: 'mp-say sm' }, 'Jour de jeûne. ', h('em', { class: 'teal' }, '0 kcal'), ' compté pour ce jour.'));
   else if (!f.entries.length) w.append(h('p', { class: 'mp-say sm' }, isToday ? `Rien de noté aujourd’hui. ${streakInfo().done ? 'Ta série est validée pour aujourd’hui.' : 'Ta série tient jusqu’à minuit.'}` : 'Rien de noté ce jour-là.'));
-  // une carte de couleur par aliment noté, dans l'ordre où tu les as ajoutés (l'heure n'est pas affichée)
-  f.entries.forEach((e, i) => w.append(h('button', { type: 'button', class: 'nu-e nu-card gb ' + NCOL[i % NCOL.length], onclick: () => editEntry(d, e) },
-    h('div', { class: 'lib-tx' }, h('b', {}, e.name), h('small', {}, e.portions ? `${fmt(e.portions, 2)} portion${e.portions > 1 ? 's' : ''}` : e.g ? `${fmt(e.g, 0)} g` : 'saisie rapide')),
-    h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(e.kcal, 0)), h('small', {}, 'kcal'), macroBar(e)))));
+  // le journal par repas : petit-déjeuner, déjeuner, dîner (avec le total de chacun et un + pour y ajouter)
+  if (!f.fast) MEALS.forEach(([m, label]) => {
+    const es = f.entries.filter(e => mealOf(e) === m), kc = totals(es).kcal;
+    w.append(h('div', { class: 'nu-msec' }, h('b', {}, label), h('span', { class: 'num' }, es.length ? `${fmt(kc, 0)} kcal` : ''),
+      h('button', { type: 'button', class: 'nu-madd', 'aria-label': 'Ajouter au ' + label.toLowerCase(), onclick: () => addMeal(d, null, null, m) }, SVG(IC.plus))));
+    if (!es.length) w.append(h('button', { type: 'button', class: 'nu-mempty', onclick: () => addMeal(d, null, null, m) }, 'Rien de noté · toucher pour ajouter'));
+    es.forEach(e => w.append(h('button', { type: 'button', class: 'nu-e nu-card gb ' + NCOL[f.entries.indexOf(e) % NCOL.length], onclick: () => editEntry(d, e) },
+      h('div', { class: 'lib-tx' }, h('b', {}, e.name), h('small', {}, e.portions ? `${fmt(e.portions, 2)} portion${e.portions > 1 ? 's' : ''}` : e.g ? `${fmt(e.g, 0)} g` : 'saisie rapide')),
+      h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(e.kcal, 0)), h('small', {}, 'kcal'), macroBar(e)))));
+  });
   w.append(cta('+ Ajouter un repas', () => addMeal(d), 'ghost gb c-teal'),
     cta('Reprendre une journée', () => copyDay(d), 'ghost gb c-gold'),
     cta(f.fast ? 'Annuler le jeûne' : 'Jour de jeûne', () => { if (!f.fast && f.entries.length && !confirm('Marquer ce jour en jeûne ? Les repas notés restent, mais le jour compte 0 kcal.')) return; saveFood(d, { ...f, fast: !f.fast }).then(render); }, 'ghost gb c-orange'));
@@ -129,17 +139,19 @@ function editEntry(d, e) {
       foodPage({ name: e.name, brand: it?.brand || '', serving: it?.serving, ...(e.portions ? { per } : { per100: per }) },
         { isRecipe: !!e.portions, qty: e.portions || e.g, d, minus: e, label: 'Enregistrer', onSave: v => v && upd({ ...rescale(v), ...(e.portions ? { portions: v } : { g: v }) }) });
     }]] : []),
+    ['Déplacer vers un autre repas', () => actions('Déplacer vers…', MEALS.filter(m => m[0] !== mealOf(e)).map(([m, t]) => [t, () => upd({ meal: m })]))],
     ['Supprimer', () => saveFood(d, { ...f, entries: f.entries.filter(x => x.id !== e.id) }).then(render), 'danger']]);
 }
 
 /* ====== ajouter un repas ====== */
 // pick(item, grams|portions) : sert aussi à remplir une recette
-function addMeal(d, hour, pick) {
+function addMeal(d, hour, pick, meal) {
   const ov = overlay('flow nu-addov'); let tab = pick ? 1 : 0, q = '', res = null, busy = false, hh = hour ?? new Date().getHours();
+  const ml = meal || mealByHour(hh);
   const log = async (item, qty, isRecipe) => {
     const vals = isRecipe ? Object.fromEntries(NK.map(k => [k, (item.per[k] || 0) * qty])) : scale(item.per100, qty);
     if (pick) { ov.close(); return pick(item, qty); }
-    const cur = foodDoc(d), e = { id: uid(), h: hh, key: item.key, name: item.name, img: item.img || '', ...(isRecipe ? { portions: qty } : { g: qty }), ...Object.fromEntries(NK.map(k => [k, r1(vals[k])])) };
+    const cur = foodDoc(d), e = { id: uid(), h: hh, meal: ml, key: item.key, name: item.name, img: item.img || '', ...(isRecipe ? { portions: qty } : { g: qty }), ...Object.fromEntries(NK.map(k => [k, r1(vals[k])])) };
     await putDocs([['settings', 'food:' + d, { ...cur, fast: false, entries: [...cur.entries, e] }], ...(isRecipe ? [] : [remember(item, hh)])]);
     msg(`${item.name} ajouté · ${fmt(vals.kcal, 0)} kcal`); draw();
   };
@@ -185,19 +197,19 @@ function addMeal(d, hour, pick) {
     const sIn = h('input', { type: 'search', placeholder: 'Chercher', value: q, enterkeyhint: 'search', onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); sIn.blur(); runSearch(sIn.value); } } });
     ov.replaceChildren(h('div', { class: 'f-in' },
       h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'),
-        h('div', { class: 'f-title' }, pick ? 'Ingrédient' : 'Ajouter'),
+        h('div', { class: 'f-title' }, pick ? 'Ingrédient' : mealName(ml)),
         circBtn('chev', () => { ov.close(); render(); }, 'Terminé')),
       pick ? '' : h('div', { class: 'ctabs' }, ['Fréquents', 'Récents', 'Favoris', 'Mes recettes'].map((t, k) => h('button', { type: 'button', class: k === tab ? 'on' : '', onclick: () => { tab = k; res = null; draw(); } }, t))),
       body,
       h('div', { class: 'nu-bar' }, h('label', { class: 'nu-s' }, SVG(IC.search), sIn),
         h('button', { type: 'button', class: 'nu-b nu-scan', 'aria-label': 'Code-barres', onclick: scan }, SVG(IC.scan)),
-        h('button', { type: 'button', class: 'nu-b', 'aria-label': 'Saisie rapide', onclick: () => quickAdd(d, hh, pick ? (item, g) => { ov.close(); pick(item, g); } : null, () => draw()) }, SVG(IC.bolt)))));
+        h('button', { type: 'button', class: 'nu-b', 'aria-label': 'Saisie rapide', onclick: () => quickAdd(d, hh, ml, pick ? (item, g) => { ov.close(); pick(item, g); } : null, () => draw()) }, SVG(IC.bolt)))));
     const done = ov.querySelector('.pg-bar > .circ:last-child'); done.replaceChildren(SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'));
   }
   draw();
 }
 // saisie rapide : des calories (et macros si tu les connais), sans chercher d'aliment
-function quickAdd(d, hh, pick, onDone) {
+function quickAdd(d, hh, ml, pick, onDone) {
   const ov = overlay('flow'), v = { name: '', kcal: '', P: '', C: '', L: '', F: '', salt: '', sugar: '' }, extra = ['F', 'salt', 'sugar'];
   const inp = (k, cls, ph) => h('input', { class: cls || '', inputmode: 'decimal', placeholder: ph || '—', value: v[k], oninput: e => { v[k] = e.target.value; } });
   const draw = () => ov.replaceChildren(h('div', { class: 'f-in qa' },
@@ -215,7 +227,7 @@ function quickAdd(d, hh, pick, onDone) {
       if (!k || k < 0 || k > 10000) return msg('Indique les calories (ou au moins une macro)');
       const vals = Object.fromEntries(NK.map(n => [n, n === 'kcal' ? k : num(v[n]) || 0])), name = v.name.trim() || 'Rapide';
       if (pick) { ov.close(); return pick({ key: 'quick:' + uid(), name, per100: vals }, 100); }
-      const cur = foodDoc(d); await saveFood(d, { ...cur, fast: false, entries: [...cur.entries, { id: uid(), h: hh, key: 'quick', name, ...Object.fromEntries(NK.map(n => [n, r1(vals[n])])) }] });
+      const cur = foodDoc(d); await saveFood(d, { ...cur, fast: false, entries: [...cur.entries, { id: uid(), h: hh, meal: ml, key: 'quick', name, ...Object.fromEntries(NK.map(n => [n, r1(vals[n])])) }] });
       ov.close(); msg(`${name} ajouté · ${fmt(k, 0)} kcal`); onDone && onDone(); render();
     }))));
   draw();
