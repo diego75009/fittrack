@@ -98,12 +98,8 @@ function viewNutri() {
   const lib = w.querySelector('.pg-bar .circ'); lib.replaceChildren(SVG(IC.shelf)); lib.setAttribute('aria-label', 'Mes recettes'); lib.onclick = () => recipesView();
   w.append(h('div', { class: 'dnav' }, circBtn('back', () => go(-1), 'Jour précédent'), h('div', { class: 'dlabel' }, isToday ? 'Aujourd’hui' : longDate(d)),
     h('button', { type: 'button', class: 'circ', disabled: isToday, onclick: () => go(1), 'aria-label': 'Jour suivant' }, SVG(I.chev))));
-  const left = (a, b) => { const r = Math.round(a - b); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r); };
-  const bar = (v, g, cls) => h('div', { class: 'nb ' + cls }, h('i', { style: `width:${g ? Math.min(100, v / g * 100) : 0}%` }));
-  const mac = (k, label, cls) => h('div', { class: 'nm' }, h('div', {}, h('b', { class: 'num ' + cls }, fmt(t[k], 0)), h('small', {}, ` / ${tg[k]} g`)), bar(t[k], tg[k], cls), h('div', { class: 'nm-l' }, h('span', {}, label), h('b', { class: cls }, left(t[k], tg[k]))));
-  w.append(h('section', { class: 'nu-sum gb c-teal' },
-    h('div', { class: 'ns-k' }, h('div', {}, h('b', { class: 'num teal big' }, fmt(t.kcal, 0)), h('small', {}, ` / ${tg.kcal} kcal`)), h('b', { class: 'num teal' }, left(t.kcal, tg.kcal))), bar(t.kcal, tg.kcal, 'teal'),
-    h('div', { class: 'nm3' }, mac('P', 'Protéines', 'p'), mac('C', 'Glucides', 'c'), mac('L', 'Lipides', 'l'))));
+  // le total du jour : bloc classique, sans dégradé
+  w.append(daySum(t, tg));
   w.append(h('div', { class: 'fo-k' }, 'Repas'));
   if (f.fast) w.append(h('p', { class: 'mp-say sm' }, 'Jour de jeûne. ', h('em', { class: 'teal' }, '0 kcal'), ' compté pour ce jour.'));
   else if (!f.entries.length) w.append(h('p', { class: 'mp-say sm' }, isToday ? `Rien de noté aujourd’hui. ${streakInfo().done ? 'Ta série est validée pour aujourd’hui.' : 'Ta série tient jusqu’à minuit.'}` : 'Rien de noté ce jour-là.'));
@@ -127,8 +123,12 @@ function editEntry(d, e) {
   const f = foodDoc(d), upd = patch => saveFood(d, { ...f, entries: f.entries.map(x => x.id === e.id ? { ...x, ...patch } : x) }).then(render);
   const rescale = k => { const r = k / (e.portions || e.g); return Object.fromEntries(NK.map(n => [n, (num(e[n]) || 0) * r])); };
   actions(e.name, [
-    ...(e.portions ? [['Changer les portions', () => sheet('Portions', String(e.portions).replace('.', ','), 'portion', v => v && upd({ ...rescale(v), portions: v }), { min: 0.1, max: 50 })]]
-      : e.g ? [['Changer la quantité', () => sheet('Quantité', String(e.g), 'g', v => v && upd({ ...rescale(v), g: v }), { min: 1, max: 5000 })]] : []),
+    ...(e.portions || e.g ? [[e.portions ? 'Changer les portions' : 'Changer la quantité', () => {
+      const lib = D.settings.get('foodlib:' + e.key), it = lib && !lib.deleted ? lib.data.item : null;
+      const per = Object.fromEntries(NK.map(n => [n, (num(e[n]) || 0) / (e.portions || e.g) * (e.portions ? 1 : 100)]));
+      foodPage({ name: e.name, brand: it?.brand || '', serving: it?.serving, ...(e.portions ? { per } : { per100: per }) },
+        { isRecipe: !!e.portions, qty: e.portions || e.g, d, minus: e, label: 'Enregistrer', onSave: v => v && upd({ ...rescale(v), ...(e.portions ? { portions: v } : { g: v }) }) });
+    }]] : []),
     ['Supprimer', () => saveFood(d, { ...f, entries: f.entries.filter(x => x.id !== e.id) }).then(render), 'danger']]);
 }
 
@@ -143,9 +143,9 @@ function addMeal(d, hour, pick) {
     await putDocs([['settings', 'food:' + d, { ...cur, fast: false, entries: [...cur.entries, e] }], ...(isRecipe ? [] : [remember(item, hh)])]);
     msg(`${item.name} ajouté · ${fmt(vals.kcal, 0)} kcal`); draw();
   };
-  const askQty = (item, isRecipe) => isRecipe
-    ? sheet(item.name, '1', 'portion', v => v && log(item, v, true), { min: 0.1, max: 50, hint: `${fmt(item.per.kcal, 0)} kcal par portion` })
-    : sheet(item.name, String(item.serving || 100), 'g', v => v && log(item, v), { min: 1, max: 5000, hint: `${fmt(item.per100.kcal, 0)} kcal pour 100 g` + (item.serving ? ` · portion : ${fmt(item.serving, 0)} g` : '') });
+  // la fiche de l'aliment : quantité à la molette, calories et journée qui bougent en direct
+  const askQty = (item, isRecipe) => foodPage(item, { isRecipe, d: pick ? null : d, label: pick ? 'Ajouter à la recette' : 'Ajouter',
+    fav: isRecipe || pick ? null : { on: () => isFav(item), toggle: () => toggleFav(item) }, onSave: v => v && log(item, v, isRecipe) });
   const toggleFav = item => { const k = 'foodlib:' + item.key, c = D.settings.get(k), o = c && !c.deleted ? c.data : { item, n: 0, last: Date.now(), hours: {} }; putDoc('settings', k, { ...o, fav: !o.fav }).then(draw); };
   const isFav = item => { const c = D.settings.get('foodlib:' + item.key); return !!(c && !c.deleted && c.data.fav); };
   const row = (item, isRecipe) => {
@@ -243,7 +243,7 @@ function recipeEditor(r, onDone) {
       h('div', { class: 'nu-sum sm' }, h('div', { class: 'ns-k' }, h('div', {}, h('b', { class: 'num teal big' }, fmt(per.kcal, 0)), h('small', {}, ' kcal / portion')), h('small', {}, `${fmt(tot.kcal, 0)} kcal en tout`)), macroBar(per)),
       h('div', { class: 'fo-k' }, 'Ingrédients'),
       ...R.items.map((i, k) => h('button', { type: 'button', class: 'nu-e', onclick: () => actions(i.name, [
-        ['Changer la quantité', () => sheet(i.name, String(i.g), 'g', v => { if (v) { i.g = v; draw(); } }, { min: 1, max: 10000 })],
+        ['Changer la quantité', () => foodPage(i, { qty: i.g, label: 'Enregistrer', onSave: v => { if (v) { i.g = v; draw(); } } })],
         ['Retirer', () => { R.items.splice(k, 1); draw(); }, 'danger']]) },
         h('div', { class: 'lib-tx' }, h('b', {}, i.name), h('small', {}, `${fmt(i.g, 0)} g`)), h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(scale(i.per100, i.g).kcal, 0)), h('small', {}, 'kcal')))),
       h('button', { type: 'button', class: 'nu-dash', onclick: () => addMeal(today(), null, (item, g) => { R.items.push({ key: item.key, name: item.name, g, per100: item.per100 }); draw(); }) }, '+ Ajouter un ingrédient'),
@@ -253,4 +253,69 @@ function recipeEditor(r, onDone) {
         r ? cta('Supprimer la recette', () => { if (confirm(`Supprimer « ${r.name} » ? Les repas déjà notés restent.`)) delDoc('settings', 'recipe:' + r.id).then(() => { ov.close(); onDone && onDone(); }); }, 'ghost danger') : '')));
   };
   draw();
+}
+
+/* ====== fiche d'un aliment : quantité à la molette, calories et journée en direct ======
+   item : { name, brand, per100 } (ou per pour une recette, en portions)
+   o : { isRecipe, qty (g ou portions), d (jour, pour « Ma journée si j'ajoute »), minus (valeurs à retirer du jour, quand on modifie),
+         label (texte du bouton), onSave(qty en g ou portions), fav (bouton favori) } */
+function foodPage(item, o = {}) {
+  const ov = overlay('flow fd-ov'), isR = !!o.isRecipe, serv = isR ? null : num(item.serving) || null;
+  const per = isR ? item.per : item.per100;
+  // unités : g, ou portion (si le produit en a une), ou portion de recette
+  const units = isR ? ['portion'] : serv ? ['g', 'portion'] : ['g'];
+  const GR = Array.from({ length: 2000 }, (_, i) => i + 1), PO = Array.from({ length: 80 }, (_, i) => (i + 1) / 4);
+  let unit = isR ? 'portion' : 'g', amount = isR ? (o.qty || 1) : Math.round(o.qty || serv || 100);
+  if (!isR && serv && !o.qty) { unit = 'portion'; amount = 1; }
+  const grams = () => isR ? amount : unit === 'portion' ? amount * serv : amount;
+  const vals = () => isR ? Object.fromEntries(NK.map(k => [k, (per[k] || 0) * amount])) : scale(per, grams());
+  const snap = (list, v) => list.reduce((b, x) => Math.abs(x - v) < Math.abs(b - v) ? x : b, list[0]);
+  const live$ = h('div', { class: 'fd-live' }), day$ = h('div');
+  const tg = o.d ? nutriTargets(o.d) : null;
+  const update = () => {
+    const v = vals();
+    live$.replaceChildren(h('div', { class: 'fd-k' }, h('b', { class: 'num' }, fmt(v.kcal, 0)), h('small', {}, 'kcal')), bigMacro(v));
+    const ex = ['F', 'salt', 'sugar'].filter(k => per[k] != null);
+    chips$.replaceChildren(...ex.map(k => h('span', { class: 'fd-chip' }, NUT.find(x => x[0] === k)[1], h('b', {}, fmt(v[k], k === 'salt' ? 2 : 1)), h('small', {}, 'g'))));
+    if (o.d) {
+      const base = totals(foodDoc(o.d).entries), t = Object.fromEntries(NK.map(k => [k, base[k] - (o.minus ? num(o.minus[k]) || 0 : 0) + v[k]]));
+      day$.replaceChildren(h('div', { class: 'fo-k' }, o.minus ? 'Ma journée avec ce changement' : 'Ma journée si j’ajoute'), daySum(t, tg, 'fd-day'));
+    }
+  };
+  const chips$ = h('div', { class: 'fd-chips' });
+  const wAmt = h('div'), wUnit = units.length > 1 ? wheel(units, unit, u => u === 'g' ? 'g' : `portion · ${fmt(serv, 0)} g`, u => {
+    if (u === unit) return; const g = grams(); unit = u; amount = u === 'g' ? snap(GR, g) : snap(PO, g / serv); mkAmt(); update(); }) : null;
+  const mkAmt = () => { const list = unit === 'g' ? GR : PO; amount = snap(list, amount);
+    wAmt.replaceChildren(wheel(list, amount, x => fmt(x, 2), x => { amount = x; update(); })); };
+  mkAmt();
+  const typeIt = () => sheet('Quantité', String(amount).replace('.', ','), unit === 'g' ? 'g' : 'portion', v => { if (!v) return;
+    const list = unit === 'g' ? GR : PO; amount = snap(list, v); mkAmt(); update(); }, unit === 'g' ? { min: 1, max: 2000 } : { min: 0.25, max: 20 });
+  const fav = o.fav ? h('button', { type: 'button', class: 'nu-fav fd-fav' + (o.fav.on() ? ' on' : ''), 'aria-label': 'Favori', onclick: e => { o.fav.toggle(); e.currentTarget.classList.toggle('on'); } }, SVG(IC.star)) : h('span', { class: 'circ-ph' });
+  ov.append(h('div', { class: 'f-in fd' },
+    h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), fav),
+    h('h1', { class: 'fd-t' }, item.name),
+    h('p', { class: 'fd-s' }, item.brand ? h('b', {}, item.brand) : '', `${item.brand ? ' · ' : ''}${fmt(per.kcal, 0)} kcal ${isR ? 'par portion' : 'pour 100 g'}`),
+    live$,
+    h('div', { class: 'fo-k row-k' }, h('span', {}, 'Quantité'), h('button', { type: 'button', class: 'lnk', onclick: typeIt }, 'Taper')),
+    wUnit ? h('div', { class: 'fo-pick two fd-pick' }, h('div', { class: 'fp-band' }), h('div', { class: 'fp-col' }, wAmt), h('div', { class: 'fp-x' }), h('div', { class: 'fp-col fd-u' }, wUnit))
+      : h('div', { class: 'fo-pick two fd-pick' }, h('div', { class: 'fp-band' }), h('div', { class: 'fp-col' }, wAmt), h('div', { class: 'fp-x' }), h('div', { class: 'fp-col fd-u' }, h('span', { class: 'fd-u1' }, isR ? 'portion' : 'g'))),
+    chips$, day$,
+    h('div', { class: 'f-foot' }, cta(o.label || 'Ajouter', () => { const q = isR ? amount : Math.round(grams() * 10) / 10; ov.close(); o.onSave && o.onSave(q); }))));
+  update();
+  return ov;
+}
+// barre des macros en grand (largeur selon les calories de chaque macro)
+function bigMacro(v) {
+  const P = v.P || 0, C = v.C || 0, L = v.L || 0, kp = 4 * P, kc = 4 * C, kl = 9 * L, s = kp + kc + kl || 1;
+  const seg = (cls, x, k, t) => h('div', { class: 'fd-m ' + cls, style: `flex:${Math.max(k / s, .12)}` }, h('b', {}, fmt(x, 0)), h('small', {}, t));
+  return h('div', { class: 'fd-mb' }, seg('p', P, kp, 'Prot.'), seg('c', C, kc, 'Glucides'), seg('l', L, kl, 'Lip.'));
+}
+// bloc « total / objectif » de la journée (page Nutrition et fiche aliment)
+function daySum(t, tg, cls) {
+  const left = (a, b) => { const r = Math.round(a - b); return (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r); };
+  const bar = (v, g, c) => h('div', { class: 'nb ' + c }, h('i', { style: `width:${g ? Math.min(100, v / g * 100) : 0}%` }));
+  const mac = (k, label, c) => h('div', { class: 'nm' }, h('div', {}, h('b', { class: 'num ' + c }, fmt(t[k], 0)), h('small', {}, ` / ${tg[k]} g`)), bar(t[k], tg[k], c), h('div', { class: 'nm-l' }, h('span', {}, label), h('b', { class: c }, left(t[k], tg[k]))));
+  return h('section', { class: 'nu-sum ' + (cls || '') },
+    h('div', { class: 'ns-k' }, h('div', {}, h('b', { class: 'num teal big' }, fmt(t.kcal, 0)), h('small', {}, ` / ${tg.kcal} kcal`)), h('b', { class: 'num teal' }, left(t.kcal, tg.kcal))), bar(t.kcal, tg.kcal, 'teal'),
+    h('div', { class: 'nm3' }, mac('P', 'Protéines', 'p'), mac('C', 'Glucides', 'c'), mac('L', 'Lipides', 'l')));
 }
