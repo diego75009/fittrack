@@ -185,8 +185,13 @@ function addMeal(d, hour, pick, meal) {
     tmr = setTimeout(() => runSearch(v), 450); };
   const typeCode = () => sheet('Code-barres', '', '', async v => {
     const code = String(v || '').replace(/\D/g, ''); if (code.length < 8) return msg('Code-barres invalide');
-    try { askQty(await offBarcode(code)); } catch (e) { msg(e.message); } }, { text: true, ph: 'Les chiffres sous le code-barres', hint: 'Tape les chiffres écrits sous le code-barres du produit.' });
-  const scan = () => scanBarcode(async code => { try { askQty(await offBarcode(code)); } catch (e) { msg(e.message + ' (' + code + ')'); } }, typeCode);
+    byCode(code); }, { text: true, ph: 'Les chiffres sous le code-barres', hint: 'Tape les chiffres écrits sous le code-barres du produit.' });
+  const created = item => { draw(); askQty(item); };
+  const byCode = async code => {
+    const mine = foodLib().map(x => x.item).find(x => x.code === code); if (mine) return askQty(mine);
+    try { askQty(await offBarcode(code)); }
+    catch (e) { actions(`Produit introuvable (${code})`, [['Créer cet aliment', () => createFood({ code }, created)]]); } };
+  const scan = () => scanBarcode(byCode, typeCode);
   const sIn = h('input', { type: 'search', placeholder: 'Chercher', enterkeyhint: 'search', oninput: e => onType(e.target.value),
     onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); sIn.blur(); runSearch(sIn.value); } } });
   const bar = h('div', { class: 'nu-bar' }, h('label', { class: 'nu-s' }, SVG(IC.search), sIn),
@@ -198,8 +203,9 @@ function addMeal(d, hour, pick, meal) {
     const fl = foodLib(), body = h('div', { class: 'nu-list' });
     if (res !== null || busy) {
       body.append(h('div', { class: 'fo-k row-k' }, h('span', {}, busy ? 'Je cherche…' : `Résultats pour « ${q} »`), h('button', { type: 'button', class: 'lnk', onclick: () => { clearTimeout(tmr); seq++; res = null; q = ''; busy = false; sIn.value = ''; draw(); } }, 'Fermer')));
-      if (!busy && !(res || []).length) body.append(emptyState(IC.search, 'Rien trouvé', 'Essaie un autre mot, ou ajoute-le en saisie rapide.'));
+      if (!busy && !(res || []).length) body.append(emptyState(IC.search, 'Rien trouvé', 'Essaie un autre mot, ou crée ton aliment avec les valeurs de l’étiquette.'));
       (res || []).forEach(x => body.append(row(x)));
+      if (!busy) body.append(h('button', { type: 'button', class: 'nu-dash', onclick: () => createFood({ name: q }, created) }, `+ Créer « ${q} »`));
     } else if (tab === 3) {
       body.append(h('button', { type: 'button', class: 'nu-dash', onclick: () => recipeEditor(null, () => draw()) }, '+ Créer une recette'));
       const rs = recipes(); if (!rs.length) body.append(emptyState(IC.book, 'Aucune recette', 'Je rangerai tes recettes ici, de A à Z.'));
@@ -343,4 +349,43 @@ function daySum(t, tg, cls) {
   return h('section', { class: 'nu-sum ' + (cls || '') },
     h('div', { class: 'ns-k' }, h('div', {}, h('b', { class: 'num teal big' }, fmt(t.kcal, 0)), h('small', {}, ` / ${tg.kcal} kcal`)), h('b', { class: 'num teal' }, left(t.kcal, tg.kcal))), bar(t.kcal, tg.kcal, 'teal'),
     h('div', { class: 'nm3' }, mac('P', 'Protéines', 'p'), mac('C', 'Glucides', 'c'), mac('L', 'Lipides', 'l')));
+}
+
+/* ====== créer mon aliment (produit absent d'Open Food Facts, plat maison, produit asiatique…) ======
+   Valeurs pour 100 g (ou 100 ml) comme sur l'étiquette ; énergie en kcal ou en kJ (converti : 1 kcal = 4,184 kJ).
+   Rangé dans mes aliments (clé « my: »), donc retrouvé par la recherche, Récents, Favoris, hors ligne, et par son code-barres. */
+const KJ = 4.184;
+function createFood(pre = {}, onDone) {
+  const ov = overlay('flow'), v = { name: pre.name || '', brand: '', code: pre.code || '', e: '', P: '', C: '', L: '', F: '', salt: '', sugar: '', serving: '' };
+  let unit = 'kcal';
+  const inp = (k, ph) => h('input', { inputmode: k === 'name' || k === 'brand' ? 'text' : 'decimal', placeholder: ph ?? '—', value: v[k], oninput: e => { v[k] = e.target.value; if (k === 'e') conv(); } });
+  const conv$ = h('small', { class: 'cf-conv' });
+  const conv = () => { const x = num(v.e); conv$.textContent = x == null ? '' : unit === 'kJ' ? `= ${fmt(x / KJ, 0)} kcal` : `= ${fmt(x * KJ, 0)} kJ`; };
+  const uBtn = u => h('button', { type: 'button', class: 'cf-u' + (unit === u ? ' on' : ''), onclick: () => { unit = u; draw(); } }, u);
+  const save = async () => {
+    const name = v.name.trim(); if (!name) return msg('Donne un nom à ton aliment');
+    const P = num(v.P), C = num(v.C), L = num(v.L), e = num(v.e);
+    let kcal = e == null ? null : unit === 'kJ' ? e / KJ : e;
+    if (kcal == null && (P || C || L)) kcal = 4 * (P || 0) + 4 * (C || 0) + 9 * (L || 0);
+    if (kcal == null || kcal < 0 || kcal > 900) return msg('Indique l’énergie pour 100 g (ou au moins les macros)');
+    const g = k => num(v[k]) ?? null, code = String(v.code || '').replace(/\D/g, '');
+    const item = { key: 'my:' + uid(), name: name.slice(0, 80), brand: v.brand.trim().slice(0, 40), img: '', mine: true, ...(code ? { code } : {}), serving: num(v.serving) || null,
+      per100: { kcal: r1(kcal), P: P ?? 0, C: C ?? 0, L: L ?? 0, F: g('F'), salt: g('salt'), sugar: g('sugar'), sat: null, sodium: null, calcium: null, iron: null, vitc: null, potassium: null, magnesium: null } };
+    await putDoc('settings', 'foodlib:' + item.key, { item, n: 0, last: Date.now(), fav: false, hours: {} });
+    ov.close(); msg(`${item.name} créé`); onDone && onDone(item);
+  };
+  const draw = () => { ov.replaceChildren(h('div', { class: 'f-in qa' },
+    h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Mon aliment'), h('span', { class: 'circ-ph' })),
+    h('div', { class: 'fo-k' }, 'Nom'), h('input', { class: 'qa-name', placeholder: 'ex : Tteok-bokki maison', value: v.name, oninput: e => { v.name = e.target.value; } }),
+    h('div', { class: 'fo-k' }, 'Marque'), h('input', { class: 'qa-name', placeholder: 'Facultatif', value: v.brand, oninput: e => { v.brand = e.target.value; } }),
+    h('div', { class: 'fo-k row-k' }, h('span', {}, 'Énergie pour 100 g'), h('div', { class: 'cf-us' }, uBtn('kcal'), uBtn('kJ'))),
+    h('label', { class: 'qa-k' }, inp('e'), h('span', {}, unit), conv$),
+    h('div', { class: 'fo-k' }, 'Macros pour 100 g'),
+    h('div', { class: 'qa-m' }, [['P', 'Protéines', 'p'], ['C', 'Glucides', 'c'], ['L', 'Lipides', 'l']].map(([k, t, c]) => h('div', {}, h('label', { class: 'qa-b ' + c }, inp(k), h('span', {}, 'g')), h('small', {}, t)))),
+    h('div', { class: 'fo-k' }, 'Autres, si l’étiquette les donne'),
+    ...[['F', 'Fibres', 'g'], ['sugar', 'Sucres', 'g'], ['salt', 'Sel', 'g'], ['serving', 'Une portion', 'g']].map(([k, t, u]) => h('div', { class: 'qa-r' }, h('label', {}, h('span', {}, t), inp(k), h('small', {}, u)))),
+    h('div', { class: 'qa-r' }, h('label', {}, h('span', {}, 'Code-barres'), h('input', { class: 'cf-code', inputmode: 'numeric', placeholder: 'facultatif', value: v.code, oninput: e => { v.code = e.target.value; } }))),
+    h('p', { class: 'mp-say sm' }, 'Sans énergie notée, je la calcule avec les macros (4 kcal par g de protéines et de glucides, 9 par g de lipides).'),
+    h('div', { class: 'f-foot' }, cta('Créer l’aliment', save)))); conv(); };
+  draw();
 }

@@ -61,4 +61,4 @@ Fichiers `static/coach/` : `01-base` (profil, calcul de dépense, données du jo
 
 ## Pistes ouvertes
 
-Coach IA (questions + actions validées), rappels par notification, widget écran verrouillé (Scriptable), pas et poids depuis Apple Santé (Raccourcis), « Créer un aliment » pour les codes-barres inconnus (aliments chinois peu présents dans Open Food Facts), conversion des couleurs écrites en dur vers les variables de la charte, sauvegarde automatique de `data/`.
+Coach IA (questions + actions validées), rappels par notification, widget écran verrouillé (Scriptable), pas et poids depuis Apple Santé (Raccourcis), conversion des couleurs écrites en dur vers les variables de la charte, sauvegarde automatique de `data/`.
