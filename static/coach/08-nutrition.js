@@ -169,19 +169,36 @@ function addMeal(d, hour, pick, meal) {
       isRecipe ? '' : h('button', { type: 'button', class: 'nu-fav' + (isFav(item) ? ' on' : ''), 'aria-label': 'Favori', onclick: () => toggleFav(item) }, SVG(IC.star)),
       h('button', { type: 'button', class: 'nu-add', 'aria-label': 'Ajouter', onclick: () => isRecipe ? log(item, 1, true) : askQty(item) }, SVG(IC.plus)));
   };
-  const runSearch = async v => { q = v.trim(); if (!q) { res = null; return draw(); } busy = true; draw();
-    const t0 = q.toLowerCase(), local = foodLib().map(x => x.item).filter(x => x.name.toLowerCase().includes(t0));
-    try { const r = await offSearch(q); res = [...local, ...r.filter(x => !local.some(l => l.key === x.key))]; } catch (e) { res = local; msg(navigator.onLine === false ? 'Hors ligne : seulement tes aliments déjà utilisés' : e.message); }
+  // recherche en direct : je cherche quand tu fais une pause dans la frappe (450 ms), pas à chaque lettre ;
+  // tes aliments déjà utilisés s'affichent tout de suite, Open Food Facts complète ensuite
+  let seq = 0, tmr = null;
+  const localHits = t => foodLib().map(x => x.item).filter(x => x.name.toLowerCase().includes(t));
+  const runSearch = async v => { clearTimeout(tmr); q = v.trim(); const my = ++seq;
+    if (!q) { res = null; busy = false; return draw(); }
+    const local = localHits(q.toLowerCase()); busy = true; if (res === null || !res.length) res = local; draw();
+    try { const r = await offSearch(q); if (my !== seq) return; res = [...local, ...r.filter(x => !local.some(l => l.key === x.key))]; }
+    catch (e) { if (my !== seq) return; res = local; msg(navigator.onLine === false ? 'Hors ligne : seulement tes aliments déjà utilisés' : e.message); }
     busy = false; draw(); };
+  const onType = v => { clearTimeout(tmr); const t = v.trim();
+    if (!t) return runSearch('');
+    if (t.length < 2) return;
+    tmr = setTimeout(() => runSearch(v), 450); };
   const typeCode = () => sheet('Code-barres', '', '', async v => {
     const code = String(v || '').replace(/\D/g, ''); if (code.length < 8) return msg('Code-barres invalide');
     try { askQty(await offBarcode(code)); } catch (e) { msg(e.message); } }, { text: true, ph: 'Les chiffres sous le code-barres', hint: 'Tape les chiffres écrits sous le code-barres du produit.' });
   const scan = () => scanBarcode(async code => { try { askQty(await offBarcode(code)); } catch (e) { msg(e.message + ' (' + code + ')'); } }, typeCode);
+  const sIn = h('input', { type: 'search', placeholder: 'Chercher', enterkeyhint: 'search', oninput: e => onType(e.target.value),
+    onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); sIn.blur(); runSearch(sIn.value); } } });
+  const bar = h('div', { class: 'nu-bar' }, h('label', { class: 'nu-s' }, SVG(IC.search), sIn),
+    h('button', { type: 'button', class: 'nu-b nu-scan', 'aria-label': 'Code-barres', onclick: scan }, SVG(IC.scan)),
+    h('button', { type: 'button', class: 'nu-b', 'aria-label': 'Saisie rapide', onclick: () => quickAdd(d, hh, ml, pick ? (item, g) => { ov.close(); pick(item, g); } : null, () => draw()) }, SVG(IC.bolt)));
+  const top = h('div', { class: 'nu-top' });
+  ov.append(h('div', { class: 'f-in' }, top, bar));
   function draw() {
     const fl = foodLib(), body = h('div', { class: 'nu-list' });
     if (res !== null || busy) {
-      body.append(h('div', { class: 'fo-k row-k' }, h('span', {}, busy ? 'Je cherche…' : `Résultats pour « ${q} »`), h('button', { type: 'button', class: 'lnk', onclick: () => { res = null; q = ''; draw(); } }, 'Fermer')));
-      if (!busy && !res.length) body.append(emptyState(IC.search, 'Rien trouvé', 'Essaie un autre mot, ou ajoute-le en saisie rapide.'));
+      body.append(h('div', { class: 'fo-k row-k' }, h('span', {}, busy ? 'Je cherche…' : `Résultats pour « ${q} »`), h('button', { type: 'button', class: 'lnk', onclick: () => { clearTimeout(tmr); seq++; res = null; q = ''; busy = false; sIn.value = ''; draw(); } }, 'Fermer')));
+      if (!busy && !(res || []).length) body.append(emptyState(IC.search, 'Rien trouvé', 'Essaie un autre mot, ou ajoute-le en saisie rapide.'));
       (res || []).forEach(x => body.append(row(x)));
     } else if (tab === 3) {
       body.append(h('button', { type: 'button', class: 'nu-dash', onclick: () => recipeEditor(null, () => draw()) }, '+ Créer une recette'));
@@ -194,16 +211,12 @@ function addMeal(d, hour, pick, meal) {
         : tab === 1 ? emptyState(IC.clock, 'Rien de récent', 'Les aliments que tu notes apparaîtront ici.') : emptyState(IC.star, 'Aucun favori', 'Touche l’étoile d’un aliment pour le retrouver ici.'));
       list.slice(0, 40).forEach(x => body.append(row(x.item)));
     }
-    const sIn = h('input', { type: 'search', placeholder: 'Chercher', value: q, enterkeyhint: 'search', onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); sIn.blur(); runSearch(sIn.value); } } });
-    ov.replaceChildren(h('div', { class: 'f-in' },
+    top.replaceChildren(
       h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'),
         h('div', { class: 'f-title' }, pick ? 'Ingrédient' : mealName(ml)),
         circBtn('chev', () => { ov.close(); render(); }, 'Terminé')),
-      pick ? '' : h('div', { class: 'ctabs' }, ['Fréquents', 'Récents', 'Favoris', 'Mes recettes'].map((t, k) => h('button', { type: 'button', class: k === tab ? 'on' : '', onclick: () => { tab = k; res = null; draw(); } }, t))),
-      body,
-      h('div', { class: 'nu-bar' }, h('label', { class: 'nu-s' }, SVG(IC.search), sIn),
-        h('button', { type: 'button', class: 'nu-b nu-scan', 'aria-label': 'Code-barres', onclick: scan }, SVG(IC.scan)),
-        h('button', { type: 'button', class: 'nu-b', 'aria-label': 'Saisie rapide', onclick: () => quickAdd(d, hh, ml, pick ? (item, g) => { ov.close(); pick(item, g); } : null, () => draw()) }, SVG(IC.bolt)))));
+      pick ? '' : h('div', { class: 'ctabs' }, ['Fréquents', 'Récents', 'Favoris', 'Mes recettes'].map((t, k) => h('button', { type: 'button', class: k === tab ? 'on' : '', onclick: () => { tab = k; clearTimeout(tmr); seq++; res = null; q = ''; busy = false; sIn.value = ''; draw(); } }, t))),
+      body);
     const done = ov.querySelector('.pg-bar > .circ:last-child'); done.replaceChildren(SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'));
   }
   draw();
