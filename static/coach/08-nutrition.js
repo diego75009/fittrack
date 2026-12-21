@@ -37,11 +37,27 @@ const recipePer = r => { const t = totals(r.items.map(ingVals)), n = Math.max(1,
 function scale(per, g) { return Object.fromEntries(NK.map(k => [k, per && per[k] != null ? per[k] * g / 100 : 0])); }
 // Open Food Facts : recherche et code-barres (gratuit, sans compte)
 const OFF = 'https://world.openfoodfacts.org';
-const OFF_FIELDS = 'code,product_name,product_name_fr,brands,nutriments,serving_quantity,image_small_url,quantity';
+const OFF_FIELDS = 'code,product_name,product_name_fr,brands,nutriments,serving_quantity,serving_size,image_small_url,quantity';
+// la portion d'Open Food Facts : « 2 eggs (105 g) » → 1 œuf = 52,5 g ; « 1 pot (125 g) » → pot de 125 g
+const UNIT_FR = { egg: 'œuf', eggs: 'œuf', oeuf: 'œuf', oeufs: 'œuf', œufs: 'œuf', piece: 'pièce', pieces: 'pièce', pièces: 'pièce', slice: 'tranche', slices: 'tranche', tranches: 'tranche', biscuit: 'biscuit', biscuits: 'biscuit', bar: 'barre', bars: 'barre', barres: 'barre', cookie: 'biscuit', cookies: 'biscuit', pots: 'pot', cup: 'tasse', can: 'canette' };
+function parseServing(txt, q) {
+  q = num(q) || null; const t = String(txt || '').trim().toLowerCase(), m = t.match(/^(\d+(?:[.,]\d+)?)?\s*([a-zà-ÿœ][a-zà-ÿœ' -]{0,20}?)\s*\(/);
+  if (!q) { const g = t.match(/(\d+(?:[.,]\d+)?)\s*g\b/); q = g ? num(g[1]) : null; }
+  if (!q) return { serving: null };
+  if (!m) return { serving: q };
+  const n = num(m[1]) || 1, w = m[2].trim().split(' ')[0], name = UNIT_FR[w] || (/^(portion|serving|servings|g)$/.test(w) ? null : w.replace(/s$/, ''));
+  return { serving: Math.round(q / n * 10) / 10, ...(name ? { servingName: name } : {}) };
+}
+// quand le produit ne dit rien : portion habituelle de quelques aliments qu'on compte à l'unité (estimation, modifiable)
+const PORTION_GUESS = [[/^\s*(\d+\s*)?((gros|moyens?|petits?|large( size)?)\s+)?((œ|oe)ufs?|eggs?)(\s|$|,)/i, 55, 'œuf']];
+// valeurs douteuses : les calories ne collent pas avec les macros (4 kcal/g protéines et glucides, 9 kcal/g lipides)
+const doubtful = per => { if (!per || per.kcal == null || per.P == null || per.C == null || per.L == null) return false;
+  const k = 4 * per.P + 4 * per.C + 9 * per.L; return Math.abs(per.kcal - k) > Math.max(60, .35 * Math.max(per.kcal, k)); };
+const plural = (n, w) => n > 1 && !/[sx]$/.test(w) ? w + 's' : w;
 function offItem(p) {
   const n = p.nutriments || {}, v = k => (n[k] === undefined || n[k] === '' ? null : num(n[k]));
   const kcal = v('energy-kcal_100g') ?? (v('energy_100g') != null ? v('energy_100g') / 4.184 : null);
-  return { key: 'off:' + p.code, name: (p.product_name_fr || p.product_name || 'Produit sans nom').trim(), brand: (p.brands || '').split(',')[0].trim(), img: p.image_small_url || '', serving: num(p.serving_quantity) || null,
+  return { key: 'off:' + p.code, name: (p.product_name_fr || p.product_name || 'Produit sans nom').trim(), brand: (p.brands || '').split(',')[0].trim(), img: p.image_small_url || '', ...parseServing(p.serving_size, p.serving_quantity),
     per100: { kcal, P: v('proteins_100g'), C: v('carbohydrates_100g'), L: v('fat_100g'), F: v('fiber_100g'), salt: v('salt_100g'), sugar: v('sugars_100g'), sat: v('saturated-fat_100g'),
       sodium: v('sodium_100g') != null ? v('sodium_100g') * 1000 : null, calcium: v('calcium_100g') != null ? v('calcium_100g') * 1000 : null, iron: v('iron_100g') != null ? v('iron_100g') * 1000 : null,
       vitc: v('vitamin-c_100g') != null ? v('vitamin-c_100g') * 1000 : null, potassium: v('potassium_100g') != null ? v('potassium_100g') * 1000 : null, magnesium: v('magnesium_100g') != null ? v('magnesium_100g') * 1000 : null } };
@@ -118,7 +134,7 @@ function viewNutri() {
       h('button', { type: 'button', class: 'nu-madd', 'aria-label': 'Ajouter au ' + label.toLowerCase(), onclick: () => addMeal(d, null, null, m) }, SVG(IC.plus))));
     if (!es.length) w.append(h('button', { type: 'button', class: 'nu-mempty', onclick: () => addMeal(d, null, null, m) }, 'Rien de noté · toucher pour ajouter'));
     es.forEach(e => w.append(h('button', { type: 'button', class: 'nu-e nu-card gb ' + NCOL[f.entries.indexOf(e) % NCOL.length], onclick: () => editEntry(d, e) },
-      h('div', { class: 'lib-tx' }, h('b', {}, e.name), h('small', {}, e.portions ? `${fmt(e.portions, 2)} portion${e.portions > 1 ? 's' : ''}` : e.g ? `${fmt(e.g, 0)} g` : 'saisie rapide')),
+      h('div', { class: 'lib-tx' }, h('b', {}, e.name), h('small', {}, e.portions ? `${fmt(e.portions, 2)} portion${e.portions > 1 ? 's' : ''}` : e.pq ? `${fmt(e.pq, 2)} ${plural(e.pq, e.pn)} · ${fmt(e.g, 0)} g` : e.g ? `${fmt(e.g, 0)} g` : 'saisie rapide')),
       h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(e.kcal, 0)), h('small', {}, 'kcal'), macroBar(e)))));
   });
   w.append(cta('+ Ajouter un repas', () => addMeal(d), 'ghost gb c-teal'),
@@ -140,8 +156,8 @@ function editEntry(d, e) {
     ...(e.portions || e.g ? [[e.portions ? 'Changer les portions' : 'Changer la quantité', () => {
       const lib = D.settings.get('foodlib:' + e.key), it = lib && !lib.deleted ? lib.data.item : null;
       const per = Object.fromEntries(NK.map(n => [n, (num(e[n]) || 0) / (e.portions || e.g) * (e.portions ? 1 : 100)]));
-      foodPage({ name: e.name, brand: it?.brand || '', serving: it?.serving, ...(e.portions ? { per } : { per100: per }) },
-        { isRecipe: !!e.portions, qty: e.portions || e.g, d, minus: e, label: 'Enregistrer', onSave: v => v && upd({ ...rescale(v), ...(e.portions ? { portions: v } : { g: v }) }) });
+      foodPage({ key: e.key, name: e.name, brand: it?.brand || '', serving: it?.serving || (e.pq ? e.g / e.pq : null), servingName: it?.servingName || e.pn, ...(e.portions ? { per } : { per100: per }) },
+        { isRecipe: !!e.portions, qty: e.portions || e.g, d, minus: e, label: 'Enregistrer', onSave: (v, ex) => v && upd({ ...rescale(v), ...(e.portions ? { portions: v } : { g: v, pq: ex && ex.pq || null, pn: ex && ex.pn || null }) }) });
     }]] : []),
     ['Déplacer vers un autre repas', () => actions('Déplacer vers…', MEALS.filter(m => m[0] !== mealOf(e)).map(([m, t]) => [t, () => upd({ meal: m })]))],
     ['Supprimer', () => saveFood(d, { ...f, entries: f.entries.filter(x => x.id !== e.id) }).then(render), 'danger']]);
@@ -152,16 +168,16 @@ function editEntry(d, e) {
 function addMeal(d, hour, pick, meal) {
   const ov = overlay('flow nu-addov'); let tab = pick ? 1 : 0, q = '', res = null, busy = false, hh = hour ?? new Date().getHours();
   const ml = meal || mealByHour(hh);
-  const log = async (item, qty, isRecipe) => {
+  const log = async (item, qty, isRecipe, ex = {}) => {
     const vals = isRecipe ? Object.fromEntries(NK.map(k => [k, (item.per[k] || 0) * qty])) : scale(item.per100, qty);
     if (pick) { ov.close(); return pick(item, qty); }
-    const cur = foodDoc(d), e = { id: uid(), h: hh, meal: ml, key: item.key, name: item.name, img: item.img || '', ...(isRecipe ? { portions: qty } : { g: qty }), ...Object.fromEntries(NK.map(k => [k, r1(vals[k])])) };
+    const cur = foodDoc(d), e = { id: uid(), h: hh, meal: ml, key: item.key, name: item.name, img: item.img || '', ...(isRecipe ? { portions: qty } : { g: qty }), ...(ex.pq ? { pq: ex.pq, pn: ex.pn } : {}), ...Object.fromEntries(NK.map(k => [k, r1(vals[k])])) };
     await putDocs([['settings', 'food:' + d, { ...cur, fast: false, entries: [...cur.entries, e] }], ...(String(item.key).startsWith('recipe:') ? [] : [remember(item, hh)])]);
     msg(`${item.name} ajouté · ${fmt(vals.kcal, 0)} kcal`); draw();
   };
   // la fiche de l'aliment : quantité à la molette, calories et journée qui bougent en direct
   const askQty = (item, isRecipe) => { isRecipe = isRecipe || byPortion(item); return foodPage(item, { isRecipe, d: pick ? null : d, label: pick ? 'Ajouter à la recette' : 'Ajouter',
-    fav: String(item.key).startsWith('recipe:') || pick ? null : { on: () => isFav(item), toggle: () => toggleFav(item) }, onSave: v => v && log(item, v, isRecipe) }); };
+    fav: String(item.key).startsWith('recipe:') || pick ? null : { on: () => isFav(item), toggle: () => toggleFav(item) }, onSave: (v, ex) => v && log(item, v, isRecipe, ex) }); };
   const toggleFav = item => { const k = 'foodlib:' + item.key, c = D.settings.get(k), o = c && !c.deleted ? c.data : { item, n: 0, last: Date.now(), hours: {} }; putDoc('settings', k, { ...o, fav: !o.fav }).then(draw); };
   const isFav = item => { const c = D.settings.get('foodlib:' + item.key); return !!(c && !c.deleted && c.data.fav); };
   const row = (item, isRecipe) => {
@@ -169,7 +185,7 @@ function addMeal(d, hour, pick, meal) {
     const per = isRecipe ? item.per : item.per100;
     return h('div', { class: 'nu-it gb ' + (isRecipe ? 'c-gold rec' : colOf(item.key)) },
       h('button', { type: 'button', class: 'nu-it-m', onclick: () => askQty(item, isRecipe) },
-        h('div', { class: 'lib-tx' }, h('b', {}, item.name), h('small', {}, isRec ? `${item.portions} portion${item.portions > 1 ? 's' : ''}` : item.brand || '')),
+        h('div', { class: 'lib-tx' }, h('b', {}, item.name), h('small', {}, isRec ? `${item.portions} portion${item.portions > 1 ? 's' : ''}` : item.brand || '', !isRec && doubtful(per) ? h('em', { class: 'nu-doubt' }, ' · valeurs douteuses') : '')),
         h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(per.kcal, 0)), h('small', {}, isRecipe ? 'kcal / portion' : 'kcal / 100 g'), macroBar(per))),
       isRec ? '' : h('button', { type: 'button', class: 'nu-fav' + (isFav(item) ? ' on' : ''), 'aria-label': 'Favori', onclick: () => toggleFav(item) }, SVG(IC.star)),
       h('button', { type: 'button', class: 'nu-add', 'aria-label': 'Ajouter', onclick: () => isRec ? log(item, 1, true) : askQty(item) }, SVG(IC.plus)));
@@ -296,7 +312,12 @@ function recipeEditor(r, onDone) {
    o : { isRecipe, qty (g ou portions), d (jour, pour « Ma journée si j'ajoute »), minus (valeurs à retirer du jour, quand on modifie),
          label (texte du bouton), onSave(qty en g ou portions), fav (bouton favori) } */
 function foodPage(item, o = {}) {
-  const ov = overlay('flow fd-ov'), isR = !!o.isRecipe, serv = isR ? null : num(item.serving) || null;
+  // ma portion enregistrée pour ce produit l'emporte ; sinon celle d'Open Food Facts ; sinon une estimation (œuf…)
+  const libD = D.settings.get('foodlib:' + item.key), mineP = libD && !libD.deleted && libD.data.item && libD.data.item.servingMine ? libD.data.item : null;
+  if (mineP) item = { ...item, serving: mineP.serving, servingName: mineP.servingName, servingMine: true };
+  const guess = !o.isRecipe && !num(item.serving) && PORTION_GUESS.find(([re]) => re.test(item.name));
+  if (guess) item = { ...item, serving: guess[1], servingName: guess[2], servingGuess: true };
+  const ov = overlay('flow fd-ov'), isR = !!o.isRecipe, serv = isR ? null : num(item.serving) || null, sName = item.servingName || 'portion';
   const per = isR ? item.per : item.per100;
   // unités : g, ou portion (si le produit en a une), ou portion de recette
   const units = isR ? ['portion'] : serv ? ['g', 'portion'] : ['g'];
@@ -319,12 +340,21 @@ function foodPage(item, o = {}) {
     }
   };
   const chips$ = h('div', { class: 'fd-chips' });
-  const wAmt = h('div'), wUnit = units.length > 1 ? wheel(units, unit, u => u === 'g' ? 'g' : `portion · ${fmt(serv, 0)} g`, u => {
+  const wAmt = h('div'), wUnit = units.length > 1 ? wheel(units, unit, u => u === 'g' ? 'g' : `${sName} · ${fmt(serv, serv < 10 ? 1 : 0)} g${item.servingGuess ? ' (moyen)' : ''}`, u => {
     if (u === unit) return; const g = grams(); unit = u; amount = u === 'g' ? snap(GR, g) : snap(PO, g / serv); mkAmt(); update(); }) : null;
   const mkAmt = () => { const list = unit === 'g' ? GR : PO; amount = snap(list, amount);
     wAmt.replaceChildren(wheel(list, amount, x => fmt(x, 2), x => { amount = x; update(); })); };
   mkAmt();
-  const typeIt = () => sheet('Quantité', String(amount).replace('.', ','), unit === 'g' ? 'g' : 'portion', v => { if (!v) return;
+  // définir ma portion pour ce produit (poids d'une unité + son nom) : gardée dans mes aliments
+  const myPortion = () => sheet('Poids d’une portion', serv ? String(serv).replace('.', ',') : '', 'g', g => { if (!g) return;
+    sheet('Nom de la portion', item.servingName || '', '', async nm => {
+      const name = String(nm || '').trim().toLowerCase().slice(0, 20) || 'portion', k = 'foodlib:' + item.key, c = D.settings.get(k), od = c && !c.deleted ? c.data : { n: 0, last: Date.now(), fav: false, hours: {} };
+      const base = { ...(od.item || item) }; delete base.servingGuess;
+      await putDoc('settings', k, { ...od, item: { ...base, serving: g, servingName: name, servingMine: true } });
+      ov.close(); foodPage({ ...item, serving: g, servingName: name, servingGuess: false }, { ...o, qty: null });
+    }, { text: true, ph: 'ex : œuf, pot, tranche, barre', hint: 'Le nom affiché sur la molette : « 2 œufs », « 1 pot »…' });
+  }, { min: 1, max: 2000, hint: `Combien pèse une unité de ${item.name} ? Je m'en souviendrai pour ce produit.` });
+  const typeIt = () => sheet('Quantité', String(amount).replace('.', ','), unit === 'g' ? 'g' : sName, v => { if (!v) return;
     const list = unit === 'g' ? GR : PO; amount = snap(list, v); mkAmt(); update(); }, unit === 'g' ? { min: 1, max: 2000 } : { min: 0.25, max: 20 });
   const fav = o.fav ? h('button', { type: 'button', class: 'nu-fav fd-fav' + (o.fav.on() ? ' on' : ''), 'aria-label': 'Favori', onclick: e => { o.fav.toggle(); e.currentTarget.classList.toggle('on'); } }, SVG(IC.star)) : h('span', { class: 'circ-ph' });
   ov.append(h('div', { class: 'f-in fd' },
@@ -332,11 +362,15 @@ function foodPage(item, o = {}) {
     h('h1', { class: 'fd-t' }, item.name),
     h('p', { class: 'fd-s' }, item.brand ? h('b', {}, item.brand) : '', `${item.brand ? ' · ' : ''}${fmt(per.kcal, 0)} kcal ${isR ? 'par portion' : 'pour 100 g'}`),
     live$,
-    h('div', { class: 'fo-k row-k' }, h('span', {}, 'Quantité'), h('button', { type: 'button', class: 'lnk', onclick: typeIt }, 'Taper')),
+    h('div', { class: 'fo-k row-k' }, h('span', {}, 'Quantité'), h('span', { class: 'fd-lk' }, isR ? '' : h('button', { type: 'button', class: 'lnk', onclick: myPortion }, serv ? 'Ma portion' : 'Définir une portion'),
+      h('button', { type: 'button', class: 'lnk', onclick: typeIt }, 'Taper'))),
+    !isR && doubtful(per) ? h('p', { class: 'fd-hint warn' }, `Attention : les calories (${fmt(per.kcal, 0)} kcal) ne collent pas avec les macros de ce produit (environ ${fmt(4 * per.P + 4 * per.C + 9 * per.L, 0)} kcal). Les données d’Open Food Facts sont sans doute fausses : choisis plutôt un autre produit.`) : '',
+    item.servingGuess ? h('p', { class: 'fd-hint' }, `Le produit n’indique pas de portion : je compte un œuf moyen (${serv} g). Touche « Ma portion » pour l’ajuster.`) : '',
     wUnit ? h('div', { class: 'fo-pick two fd-pick' }, h('div', { class: 'fp-band' }), h('div', { class: 'fp-col' }, wAmt), h('div', { class: 'fp-x' }), h('div', { class: 'fp-col fd-u' }, wUnit))
       : h('div', { class: 'fo-pick two fd-pick' }, h('div', { class: 'fp-band' }), h('div', { class: 'fp-col' }, wAmt), h('div', { class: 'fp-x' }), h('div', { class: 'fp-col fd-u' }, h('span', { class: 'fd-u1' }, isR ? 'portion' : 'g'))),
     chips$, day$,
-    h('div', { class: 'f-foot' }, cta(o.label || 'Ajouter', () => { const q = isR ? amount : Math.round(grams() * 10) / 10; ov.close(); o.onSave && o.onSave(q); }))));
+    h('div', { class: 'f-foot' }, cta(o.label || 'Ajouter', () => { const q = isR ? amount : Math.round(grams() * 10) / 10; ov.close();
+      o.onSave && o.onSave(q, !isR && unit === 'portion' ? { pq: amount, pn: sName } : { pq: null, pn: null }); }))));
   update();
   return ov;
 }
