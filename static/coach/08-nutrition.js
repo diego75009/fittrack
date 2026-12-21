@@ -104,7 +104,8 @@ function viewNutri() {
   w.append(h('div', { class: 'dnav' }, circBtn('back', () => go(-1), 'Jour précédent'), h('div', { class: 'dlabel' }, isToday ? 'Aujourd’hui' : longDate(d)),
     h('button', { type: 'button', class: 'circ', disabled: isToday, onclick: () => go(1), 'aria-label': 'Jour suivant' }, SVG(I.chev))));
   // le total du jour : bloc classique, sans dégradé
-  w.append(daySum(t, tg));
+  // toucher le total ouvre le détail des nutriments (micronutriments compris)
+  const sum = daySum(t, tg, 'nu-tap'); sum.onclick = () => microView(d); sum.querySelector('.ns-k').append(SVG(I.chev, 'nu-tap-ch')); w.append(sum);
   if (f.fast) w.append(h('p', { class: 'mp-say sm' }, 'Jour de jeûne. ', h('em', { class: 'teal' }, '0 kcal'), ' compté pour ce jour.'));
   else if (!f.entries.length) w.append(h('p', { class: 'mp-say sm' }, isToday ? `Rien de noté aujourd’hui. ${streakInfo().done ? 'Ta série est validée pour aujourd’hui.' : 'Ta série tient jusqu’à minuit.'}` : 'Rien de noté ce jour-là.'));
   // le journal par repas : petit-déjeuner, déjeuner, dîner (avec le total de chacun et un + pour y ajouter)
@@ -387,5 +388,44 @@ function createFood(pre = {}, onDone) {
     h('div', { class: 'qa-r' }, h('label', {}, h('span', {}, 'Code-barres'), h('input', { class: 'cf-code', inputmode: 'numeric', placeholder: 'facultatif', value: v.code, oninput: e => { v.code = e.target.value; } }))),
     h('p', { class: 'mp-say sm' }, 'Sans énergie notée, je la calcule avec les macros (4 kcal par g de protéines et de glucides, 9 par g de lipides).'),
     h('div', { class: 'f-foot' }, cta('Créer l’aliment', save)))); conv(); };
+  draw();
+}
+
+/* ====== Nutriments du jour : énergie, macros, puis micronutriments ======
+   Repères journaliers (valeurs de référence de l'étiquetage européen, règlement UE 1169/2011) ;
+   sel, sucres et graisses saturées sont des plafonds (au-delà : orange).
+   « 1/3 » = la valeur n'est connue que pour 1 des 3 aliments du jour (Open Food Facts ne donne pas tout). */
+const MICRO_REF = { F: [30, 'g'], sugar: [90, 'g', 'max'], sat: [20, 'g', 'max'], salt: [6, 'g', 'max'], sodium: [2400, 'mg', 'max'],
+  calcium: [800, 'mg'], iron: [14, 'mg'], magnesium: [375, 'mg'], potassium: [2000, 'mg'], vitc: [80, 'mg'] };
+function microView(d) {
+  const ov = overlay('flow'), f = foodDoc(d), es = f.entries, tg = nutriTargets(d), t = totals(es), open = new Set();
+  // la valeur est-elle connue pour cet aliment ? (fiche de l'aliment ; une saisie rapide ne connaît que ce qu'on a tapé)
+  const known = (e, k) => { if (['kcal', 'P', 'C', 'L'].includes(k)) return true; const lib = D.settings.get('foodlib:' + e.key), it = lib && !lib.deleted ? lib.data.item : null;
+    return it ? it.per100 && it.per100[k] != null : (num(e[k]) || 0) > 0; };
+  const goal = k => k === 'kcal' ? [tg.kcal, 'kcal'] : ['P', 'C', 'L'].includes(k) ? [tg[k], 'g'] : MICRO_REF[k] || null;
+  const row = (k, label, sub) => {
+    const u = (NUT.find(x => x[0] === k) || [])[2] || 'g', n = es.filter(e => known(e, k)).length, g = goal(k), v = t[k] || 0;
+    const pct = g && g[0] ? Math.round(v / g[0] * 100) : null, over = g && g[2] === 'max' && pct > 100;
+    const cls = { kcal: 'teal', P: 'p', C: 'c', L: 'l' }[k] || (over ? 'o' : 'g');
+    const head = h('button', { type: 'button', class: 'mi-r' + (sub ? ' sub' : ''), onclick: () => { open.has(k) ? open.delete(k) : open.add(k); draw(); } },
+      h('span', { class: 'mi-n' }, label), h('span', { class: 'mi-c' }, es.length && n < es.length ? `${n}/${es.length}` : ''),
+      h('span', { class: 'mi-v' }, n ? [h('b', { class: 'num' }, fmt(v, v >= 10 ? 0 : 1)), h('small', {}, ' ' + u)] : h('b', { class: 'num dim' }, '–')),
+      h('span', { class: 'mi-bar ' + cls }, h('i', { style: `width:${pct == null || !n ? 0 : Math.min(100, pct)}%` })),
+      h('span', { class: 'mi-p' }, pct == null || !n ? '' : `${pct} %${g[2] === 'max' ? ' max' : ''}`), SVG(open.has(k) ? '<path d="M6 9l6 6 6-6"/>' : I.chev, 'mi-ch'));
+    if (!open.has(k)) return head;
+    // détail : qui apporte quoi, du plus au moins
+    const by = es.filter(e => known(e, k) && (num(e[k]) || 0) > 0).sort((a, b) => num(b[k]) - num(a[k]));
+    return h('div', {}, head, h('div', { class: 'mi-det' }, by.length ? by.map(e => h('div', {}, h('span', {}, e.name), h('b', { class: 'num' }, `${fmt(num(e[k]), num(e[k]) >= 10 ? 0 : 1)} ${u}`)))
+      : h('p', {}, 'Aucun aliment du jour n’indique cette valeur.')));
+  };
+  const draw = () => ov.replaceChildren(h('div', { class: 'f-in mi' },
+    h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Nutriments'), h('span', { class: 'circ-ph' })),
+    h('p', { class: 'mi-day' }, `${d === today() ? 'Aujourd’hui' : longDate(d)} · ${es.length} aliment${es.length > 1 ? 's' : ''}`),
+    es.length ? '' : h('p', { class: 'mp-say sm' }, 'Rien de noté ce jour-là : je ne peux pas détailler tes nutriments.'),
+    h('div', { class: 'fo-k' }, 'Énergie et macros'),
+    row('kcal', 'Énergie'), row('P', 'Protéines'), row('C', 'Glucides'), row('sugar', 'dont sucres', true), row('L', 'Lipides'), row('sat', 'dont saturés', true), row('F', 'Fibres'), row('salt', 'Sel'),
+    h('div', { class: 'fo-k' }, 'Minéraux'), row('calcium', 'Calcium'), row('iron', 'Fer'), row('magnesium', 'Magnésium'), row('potassium', 'Potassium'), row('sodium', 'Sodium'),
+    h('div', { class: 'fo-k' }, 'Vitamines'), row('vitc', 'Vitamine C'),
+    h('p', { class: 'mi-note' }, 'Repères : valeurs de référence journalières de l’étiquetage européen. Énergie et macros : tes objectifs du jour. Sel, sucres et saturés sont des plafonds.')));
   draw();
 }
