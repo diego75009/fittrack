@@ -179,6 +179,7 @@ function viewHome() {
     line('kg', '', 'Poids', arrow(cmp ? cmp.kg : null, x.kg, 'kg'), () => sheet('Pesée · ' + longDate(d), x.kg === null ? '' : String(x.kg).replace('.', ','), 'kg', v => {
       if (v !== null) act(() => api('POST', '/api/weights', { date: d, kg: v, steps: x.steps ?? '' }), 'Pesée enregistrée'); }, { min: 20, max: 400, hint: 'Le matin, à jeun.' })),
     line('avg', '', 'Moy. semaine', arrow(wk.prev, wk.cur, 'kg'), () => { const f = document.querySelector('.pc-hist details'); if (f) { f.open = true; f.scrollIntoView({ behavior: 'smooth' }); } })));
+  w.append(h('button', { type: 'button', class: 'mp-hist', onclick: () => historyView() }, SVG(ICO.avg), 'Historique', h('small', {}, 'poids · pas · calories'), SVG(I.chev)));
   // la phrase
   const tr = trend(d, 7), r = tr ? tr.rate : null;
   const say = p.pause && !p.pause.until ? ['En ', h('em', { class: 'teal' }, 'pause'), '.'] : p.ignore && !p.ignore.until ? ['Ton poids est ', h('em', { class: 'o' }, 'ignoré'), '.']

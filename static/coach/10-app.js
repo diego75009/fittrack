@@ -77,7 +77,7 @@ function restoreWip() {
     if (!w || w.v !== 1 || Date.now() - w.at > 18 * 3600e3) return localStorage.removeItem(WIP_KEY);   // au-delà de 18 h, je considère la séance abandonnée
     draft = w.draft; PED = w.PED; rdraft = w.rdraft;
     if (w.tab) { tab = w.tab; history.replaceState(null, '', '#' + w.tab); }
-    if (w.rest && w.rest.end > Date.now() - 300e3) { REST.end = w.rest.end; REST.beeped = w.rest.beeped; setTimeout(() => { restUI().hidden = false; clearInterval(REST.tick); REST.tick = setInterval(restTick, 250); restTick(); }, 0); }
+    // le chrono de repos n'existe plus : rien à remettre
   } catch (e) { }
 }
 restoreWip();
