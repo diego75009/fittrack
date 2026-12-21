@@ -1,6 +1,7 @@
 "use strict";
 /* ====== Séance en plein écran : un exercice à la fois ====== */
-let FOCUS_T = null;
+// plus de chrono de repos : il continuait après la fin de la séance et ne se voit pas écran verrouillé
+startRest = () => {}; restTick = () => stopRest();
 const ROW = 68;
 function wheel(values, cur, label, onChange) {
   const el = h('div', { class: 'wh' }), list = h('div', { class: 'wh-l' });
@@ -27,14 +28,11 @@ function focusView() {
   const s = ex.sets[draft.curSet], prev = prevSets(ex), p0 = prev[draft.curSet] || prev[prev.length - 1];
   const w = h('div', { class: 'fo' });
   const redraw = () => render();
-  // en-tête : fermer · nom + chrono · liste · terminer
-  const clock = h('div', { class: 'fo-clock num' });
-  const tick = () => { const sec = Math.floor((Date.now() - draft.started) / 1000); clock.textContent = `${Math.floor(sec / 60)}:${pad(sec % 60)}`; };
-  clearInterval(FOCUS_T); FOCUS_T = setInterval(() => { if (!document.body.contains(clock)) return clearInterval(FOCUS_T); tick(); }, 1000); tick();
+  // en-tête : fermer · nom · liste · terminer (plus de chrono : invisible écran verrouillé, tu mets le tien)
   const doneN = draft.exercises.flatMap(e => e.sets).filter(t => t.done).length;
   w.append(h('div', { class: 'fo-head' },
     circBtn('close', () => { if (doneN && !draft.id && !confirm('Abandonner cette séance ? Rien ne sera enregistré.')) return; draft = null; stopRest(); render(); }, 'Abandonner'),
-    h('div', { class: 'fo-tt' }, h('div', { class: 'f-title' }, draft.name || 'Séance libre'), clock),
+    h('div', { class: 'fo-tt' }, h('div', { class: 'f-title' }, draft.name || 'Séance libre')),
     h('div', { class: 'fo-hr' }, h('button', { type: 'button', class: 'circ', 'aria-label': 'Modifier la séance', onclick: () => { draft.list = true; render(); } }, SVG('<path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><path d="M17.5 3.5l3 3L12 15l-4 1 1-4z"/>')),
       h('button', { type: 'button', class: 'circ', 'aria-label': 'Terminer la séance', onclick: () => { if (!doneN) return msg('Valide au moins une série'); if (!draft.name.trim()) draft.name = 'Séance libre'; saveSession(); } }, SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>')))));
   // vignettes des exercices

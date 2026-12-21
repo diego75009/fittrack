@@ -172,3 +172,78 @@ function viewSteps2() {
     cta('Changer ma base ou mon cap de pas', () => nutritionFlow(render, 4), 'ghost'));
   return w;
 }
+
+/* ====== Historique : poids, pas et calories sur une période ======
+   Poids : ligne des pesées (moyenne de la période en pointillés). Pas et calories : barres, objectif du jour en trait blanc.
+   Calories : un jour sans repas noté compte l'objectif (règle de l'app) → barre pâle « estimé ».
+   Sur les longues périodes, une barre = une semaine (3M, 6M) ou un mois (A, Tout), en moyenne. */
+let HIST_P = 0;
+function historyView() {
+  const ov = overlay('flow'), P = [['7J', 7], ['14J', 14], ['M', 30], ['3M', 91], ['6M', 182], ['A', 365], ['Tout', 0]];
+  let sel = null;
+  const first = () => { const ds = [S.weights[0]?.date, ...live('settings').filter(x => x.key.startsWith('day:')).map(x => x.key.slice(4))].filter(Boolean).sort(); return ds[0] || today(); };
+  const draw = () => {
+    const n = P[HIST_P][1], end = today(), start = n ? addDays(end, -(n - 1)) : first(), days = [];
+    for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
+    const unit = days.length > 200 ? 'm' : days.length > 60 ? 'w' : 'd', p = coach();
+    // un « seau » par barre
+    const key = d => unit === 'd' ? d : unit === 'w' ? addDays(d, -((new Date(d + 'T00:00:00').getDay() + 6) % 7)) : d.slice(0, 7);
+    const B = []; days.forEach(d => { const k = key(d); let b = B[B.length - 1]; if (!b || b.k !== k) B.push(b = { k, days: [] }); b.days.push(d); });
+    const avg = a => { const v = a.filter(x => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+    B.forEach(b => {
+      const xs = b.days.map(d => { const x = dayData(d), g = p.nutriDone && !paused(d) ? dayTarget(d) : null; return { kg: x.kg, st: x.steps, k: x.kcal ?? g, est: x.kcal == null, g, sg: !paused(d) ? stepGoal() : null }; });
+      b.kg = avg(xs.map(x => x.kg)); b.st = avg(xs.map(x => x.st)); b.kc = avg(xs.map(x => x.k)); b.g = avg(xs.map(x => x.g)); b.sg = avg(xs.map(x => x.sg));
+      b.est = xs.every(x => x.est); b.part = b.days.includes(end) && unit === 'd';
+    });
+    const W = 360, L = 6, R = 44, cw = (W - L - R) / B.length, bw = Math.max(2, Math.min(36, cw * .66)), cx = i => L + cw * (i + .5);
+    const svg = (hgt, inner) => { const s = SVG(inner); s.setAttribute('viewBox', `0 0 ${W} ${hgt}`); s.setAttribute('class', 'hi-svg'); return s; };
+    const f0 = v => v >= 10000 ? Math.round(v / 1000) + 'k' : v >= 1000 ? (Math.round(v / 100) / 10 + 'k').replace('.', ',') : String(Math.round(v));
+    const tag = (y, txt, cls) => `<g class="hi-tag ${cls}"><polygon points="${L + 4},${y - 11} ${L + 106},${y - 11} ${L + 100},${y + 11} ${L - 2},${y + 11}"/><text x="${L + 12}" y="${y + 5}"><tspan class="hi-moy">MOY. </tspan>${txt}</text></g>`;
+    // poids
+    const ks = B.map(b => b.kg).filter(v => v != null), kA = avg(ks);
+    let wSvg;
+    if (ks.length) {
+      const lo = Math.min(...ks), hi = Math.max(...ks), pad = Math.max(.3, (hi - lo) * .2), y0 = 24, y1 = 136, yk = v => y1 - (v - (lo - pad)) / ((hi + pad) - (lo - pad)) * (y1 - y0);
+      const pts = B.map((b, i) => b.kg != null ? [cx(i), yk(b.kg)] : null).filter(Boolean);
+      const last = pts[pts.length - 1], lb = B.filter(b => b.kg != null).pop();
+      wSvg = svg(150, `<line class="hi-avg w" x1="${L}" x2="${W - R}" y1="${yk(kA)}" y2="${yk(kA)}"/><text class="hi-ax" x="${W - R + 6}" y="${yk(kA) + 4}">${fmt(kA, 1)}</text>
+        <polyline class="hi-wl" points="${pts.map(q => q.join(',')).join(' ')}"/>${pts.map(q => `<circle class="hi-wp" cx="${q[0]}" cy="${q[1]}" r="${B.length > 40 ? 1.6 : 3}"/>`).join('')}
+        <text class="hi-last" x="${last[0]}" y="${last[1] - 10}" text-anchor="middle">${fmt(lb.kg, 2)}</text>${tag(yk(kA) < 40 ? yk(kA) + 22 : yk(kA), fmt(kA, 2), 'w')}`);
+    } else wSvg = h('p', { class: 'mp-say sm' }, 'Aucune pesée sur cette période.');
+    // barres (pas, calories)
+    const bars = (field, goal, cls) => {
+      const vs = B.map(b => b[field]).filter(v => v != null), A = avg(B.filter(b => !b.part).map(b => b[field])) ?? avg(vs);
+      const mx = Math.max(1, ...vs, ...B.map(b => b[goal] || 0)) * 1.08, y1 = 140, yv = v => y1 - v / mx * (y1 - 8);
+      const step = mx > 15000 ? 10000 : mx > 4000 ? 1000 * Math.ceil(mx / 4000) : 500, grid = [];
+      for (let v = 0; v < mx; v += step) grid.push(v);
+      const g = grid.map(v => `<line class="hi-g" x1="${L}" x2="${W - R}" y1="${yv(v)}" y2="${yv(v)}"/><text class="hi-ax" x="${W - R + 6}" y="${yv(v) + 4}">${f0(v)}</text>`).join('');
+      const bs = B.map((b, i) => { const v = b[field]; if (v == null) return ''; const dim = b.part || (field === 'kc' && b.est);
+        return `<rect class="hi-b ${cls}${dim ? ' dim' : ''}${sel === i ? ' sel' : ''}" x="${cx(i) - bw / 2}" y="${yv(v)}" width="${bw}" height="${Math.max(0, y1 - yv(v))}" rx="${Math.min(5, bw / 4)}"/>`; }).join('');
+      const gs = B.map((b, i) => b[goal] ? `<line class="hi-goal" x1="${cx(i) - bw / 2}" x2="${cx(i) + bw / 2}" y1="${yv(b[goal])}" y2="${yv(b[goal])}"/>` : '').join('');
+      const s = svg(150, g + bs + gs + (A != null ? `<line class="hi-avg ${cls}" x1="${L}" x2="${W - R}" y1="${yv(A)}" y2="${yv(A)}"/>` + tag(Math.max(14, yv(A)), String(Math.round(A)), cls) : ''));
+      return s;
+    };
+    // tap sur une colonne → détail
+    const hit = s => { s.addEventListener('click', e => { const r = s.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, i = Math.floor((x - L) / cw); if (i >= 0 && i < B.length) { sel = sel === i ? null : i; draw(); } }); return s; };
+    const lbl = b => unit === 'd' ? [['D', 'L', 'M', 'M', 'J', 'V', 'S'][new Date(b.k + 'T00:00:00').getDay()], String(+b.k.slice(8))] : unit === 'w' ? ['', `${+b.k.slice(8)}/${+b.k.slice(5, 7)}`] : ['', ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][+b.k.slice(5) - 1]];
+    const every = Math.ceil(B.length / (unit === 'd' ? 10 : 7));
+    const axis = h('div', { class: 'hi-x', style: `padding:0 ${R / W * 100}% 0 ${L / W * 100}%` }, B.map((b, i) => h('span', { class: sel === i ? 'on' : '' }, i % every && i !== B.length - 1 ? '' : [h('small', {}, lbl(b)[0]), h('b', {}, lbl(b)[1])])));
+    const MC = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], dt = s => { const [y, m, d] = s.split('-'); return `${+d} ${MC[+m - 1]} ${y}`; };
+    const sb = sel != null ? B[sel] : null;
+    const detail = sb ? h('div', { class: 'hi-det' }, h('b', {}, unit === 'd' ? longDate(sb.k) : `${dt(sb.days[0])} – ${dt(sb.days[sb.days.length - 1])} (moyenne)`),
+      h('div', {}, h('span', {}, 'Poids ', h('b', { class: 'num' }, sb.kg != null ? fmt(sb.kg, 2) + ' kg' : '–')),
+        h('span', { class: 'gold' }, 'Pas ', h('b', { class: 'num' }, sb.st != null ? String(Math.round(sb.st)) : '–')),
+        h('span', { class: 'teal' }, 'Kcal ', h('b', { class: 'num' }, sb.kc != null ? String(Math.round(sb.kc)) : '–'), sb.est && sb.kc != null ? h('small', {}, ' estimé') : ''))) : '';
+    ov.replaceChildren(h('div', { class: 'f-in hi' },
+      h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Historique'), h('span', { class: 'circ-ph' })),
+      h('div', { class: 'ctabs hi-tabs' }, P.map((x, i) => h('button', { type: 'button', class: i === HIST_P ? 'on' : '', onclick: () => { HIST_P = i; sel = null; draw(); } }, x[0]))),
+      h('div', { class: 'hi-range' }, `${dt(start)} – ${dt(end)}`),
+      h('div', { class: 'hi-k' }, 'Poids'), typeof wSvg.addEventListener === 'function' && wSvg.tagName === 'svg' ? hit(wSvg) : wSvg,
+      h('div', { class: 'hi-k gold' }, 'Pas'), hit(bars('st', 'sg', 'gold')),
+      h('div', { class: 'hi-k teal' }, 'Calories'), hit(bars('kc', 'g', 'teal')),
+      axis, detail,
+      h('div', { class: 'hi-leg' }, h('span', {}, h('i', { class: 'goal' }), 'objectif'), h('span', {}, h('i', { class: 'dim' }), 'estimé ou en cours'),
+        h('span', {}, unit === 'd' ? 'une barre = un jour' : unit === 'w' ? 'une barre = une semaine' : 'une barre = un mois'))));
+  };
+  draw();
+}
