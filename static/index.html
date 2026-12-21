@@ -1847,7 +1847,7 @@ function goalFold(p, open) {
 function viewSync() {
   const w = h('div', {}, h('h2', {}, 'Synchronisation PC ↔ téléphone'));
   const lab = { ok: 'synchronisé', sync: 'en cours', offline: 'hors ligne (PC injoignable) : les données restent sur cet appareil et partiront au prochain contact', auth: 'code d’appairage manquant ou faux', init: '' }[SYNC.status];
-  w.append(h('p', {}, `État : ${lab} · ${pendingCount()} élément(s) en attente` + (META.lastSync ? ` · dernière synchro ${new Date(META.lastSync).toLocaleString('fr-FR')}` : '')),
+  w.append(h('p', {}, `État : ${lab} · ${pendingCount()} élément(s) en attente` + (META.lastSync ? ` · dernière synchro ${new Date(META.lastSync).toLocaleString('fr-FR')}` : '') + (typeof APP_V !== 'undefined' ? ` · version ${APP_V}` : '')),
     h('p', {}, btn('Synchroniser maintenant', async () => { await syncNow(); render(); })));
   const tok = h('input', { value: META.token, placeholder: 'abcd-efgh', size: 10 });
   w.append(h('p', {}, 'Code d’appairage (à saisir sur le téléphone) : ', tok, ' ', btn('Enregistrer', async () => { META.token = tok.value.trim(); await saveMeta(); msg('Code enregistré'); syncNow(); })));
