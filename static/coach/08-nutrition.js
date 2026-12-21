@@ -30,7 +30,10 @@ function remember(item, hour) {
   const hours = { ...(o.hours || {}) }; hours[hour] = (hours[hour] || 0) + 1;
   return ['settings', k, { item: { ...item, img: item.img || o.item?.img }, n: (o.n || 0) + 1, last: Date.now(), fav: !!o.fav, hours }];
 }
-const recipePer = r => { const t = totals(r.items.map(i => scale(i.per100, i.g))), n = Math.max(1, num(r.portions) || 1); return Object.fromEntries(NK.map(k => [k, t[k] / n])); };
+const byPortion = item => !!(item && item.per && !item.per100);
+// valeurs d'un ingrédient de recette : en grammes (per100) ou en portions (aliment à la portion)
+const ingVals = i => i.per ? Object.fromEntries(NK.map(k => [k, (i.per[k] || 0) * (i.portions || 1)])) : scale(i.per100, i.g);
+const recipePer = r => { const t = totals(r.items.map(ingVals)), n = Math.max(1, num(r.portions) || 1); return Object.fromEntries(NK.map(k => [k, t[k] / n])); };
 function scale(per, g) { return Object.fromEntries(NK.map(k => [k, per && per[k] != null ? per[k] * g / 100 : 0])); }
 // Open Food Facts : recherche et code-barres (gratuit, sans compte)
 const OFF = 'https://world.openfoodfacts.org';
@@ -153,22 +156,23 @@ function addMeal(d, hour, pick, meal) {
     const vals = isRecipe ? Object.fromEntries(NK.map(k => [k, (item.per[k] || 0) * qty])) : scale(item.per100, qty);
     if (pick) { ov.close(); return pick(item, qty); }
     const cur = foodDoc(d), e = { id: uid(), h: hh, meal: ml, key: item.key, name: item.name, img: item.img || '', ...(isRecipe ? { portions: qty } : { g: qty }), ...Object.fromEntries(NK.map(k => [k, r1(vals[k])])) };
-    await putDocs([['settings', 'food:' + d, { ...cur, fast: false, entries: [...cur.entries, e] }], ...(isRecipe ? [] : [remember(item, hh)])]);
+    await putDocs([['settings', 'food:' + d, { ...cur, fast: false, entries: [...cur.entries, e] }], ...(String(item.key).startsWith('recipe:') ? [] : [remember(item, hh)])]);
     msg(`${item.name} ajouté · ${fmt(vals.kcal, 0)} kcal`); draw();
   };
   // la fiche de l'aliment : quantité à la molette, calories et journée qui bougent en direct
-  const askQty = (item, isRecipe) => foodPage(item, { isRecipe, d: pick ? null : d, label: pick ? 'Ajouter à la recette' : 'Ajouter',
-    fav: isRecipe || pick ? null : { on: () => isFav(item), toggle: () => toggleFav(item) }, onSave: v => v && log(item, v, isRecipe) });
+  const askQty = (item, isRecipe) => { isRecipe = isRecipe || byPortion(item); return foodPage(item, { isRecipe, d: pick ? null : d, label: pick ? 'Ajouter à la recette' : 'Ajouter',
+    fav: String(item.key).startsWith('recipe:') || pick ? null : { on: () => isFav(item), toggle: () => toggleFav(item) }, onSave: v => v && log(item, v, isRecipe) }); };
   const toggleFav = item => { const k = 'foodlib:' + item.key, c = D.settings.get(k), o = c && !c.deleted ? c.data : { item, n: 0, last: Date.now(), hours: {} }; putDoc('settings', k, { ...o, fav: !o.fav }).then(draw); };
   const isFav = item => { const c = D.settings.get('foodlib:' + item.key); return !!(c && !c.deleted && c.data.fav); };
   const row = (item, isRecipe) => {
+    const isRec = isRecipe; isRecipe = isRecipe || byPortion(item);
     const per = isRecipe ? item.per : item.per100;
     return h('div', { class: 'nu-it gb ' + (isRecipe ? 'c-gold rec' : colOf(item.key)) },
       h('button', { type: 'button', class: 'nu-it-m', onclick: () => askQty(item, isRecipe) },
-        h('div', { class: 'lib-tx' }, h('b', {}, item.name), h('small', {}, isRecipe ? `${item.portions} portion${item.portions > 1 ? 's' : ''}` : item.brand || '')),
+        h('div', { class: 'lib-tx' }, h('b', {}, item.name), h('small', {}, isRec ? `${item.portions} portion${item.portions > 1 ? 's' : ''}` : item.brand || '')),
         h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(per.kcal, 0)), h('small', {}, isRecipe ? 'kcal / portion' : 'kcal / 100 g'), macroBar(per))),
-      isRecipe ? '' : h('button', { type: 'button', class: 'nu-fav' + (isFav(item) ? ' on' : ''), 'aria-label': 'Favori', onclick: () => toggleFav(item) }, SVG(IC.star)),
-      h('button', { type: 'button', class: 'nu-add', 'aria-label': 'Ajouter', onclick: () => isRecipe ? log(item, 1, true) : askQty(item) }, SVG(IC.plus)));
+      isRec ? '' : h('button', { type: 'button', class: 'nu-fav' + (isFav(item) ? ' on' : ''), 'aria-label': 'Favori', onclick: () => toggleFav(item) }, SVG(IC.star)),
+      h('button', { type: 'button', class: 'nu-add', 'aria-label': 'Ajouter', onclick: () => isRec ? log(item, 1, true) : askQty(item) }, SVG(IC.plus)));
   };
   // recherche en direct : je cherche quand tu fais une pause dans la frappe (450 ms), pas à chaque lettre ;
   // tes aliments déjà utilisés s'affichent tout de suite, Open Food Facts complète ensuite
@@ -267,7 +271,7 @@ function recipesView() {
 }
 function recipeEditor(r, onDone) {
   const ov = overlay('flow'), R = r ? JSON.parse(JSON.stringify(r)) : { id: uid(), name: '', portions: 1, items: [] };
-  const draw = () => { const per = recipePer(R), tot = totals(R.items.map(i => scale(i.per100, i.g)));
+  const draw = () => { const per = recipePer(R), tot = totals(R.items.map(ingVals));
     ov.replaceChildren(h('div', { class: 'f-in' },
       h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, r ? 'Ma recette' : 'Nouvelle recette'), h('span', { class: 'circ-ph' })),
       h('div', { class: 'fo-k' }, 'Nom'), h('input', { class: 'qa-name', placeholder: 'ex : Bowl poulet riz', value: R.name, oninput: e => { R.name = e.target.value; } }),
@@ -275,10 +279,10 @@ function recipeEditor(r, onDone) {
       h('div', { class: 'nu-sum sm' }, h('div', { class: 'ns-k' }, h('div', {}, h('b', { class: 'num teal big' }, fmt(per.kcal, 0)), h('small', {}, ' kcal / portion')), h('small', {}, `${fmt(tot.kcal, 0)} kcal en tout`)), macroBar(per)),
       h('div', { class: 'fo-k' }, 'Ingrédients'),
       ...R.items.map((i, k) => h('button', { type: 'button', class: 'nu-e', onclick: () => actions(i.name, [
-        ['Changer la quantité', () => foodPage(i, { qty: i.g, label: 'Enregistrer', onSave: v => { if (v) { i.g = v; draw(); } } })],
+        ['Changer la quantité', () => foodPage(i, { isRecipe: !!i.per, qty: i.per ? i.portions : i.g, label: 'Enregistrer', onSave: v => { if (v) { if (i.per) i.portions = v; else i.g = v; draw(); } } })],
         ['Retirer', () => { R.items.splice(k, 1); draw(); }, 'danger']]) },
-        h('div', { class: 'lib-tx' }, h('b', {}, i.name), h('small', {}, `${fmt(i.g, 0)} g`)), h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(scale(i.per100, i.g).kcal, 0)), h('small', {}, 'kcal')))),
-      h('button', { type: 'button', class: 'nu-dash', onclick: () => addMeal(today(), null, (item, g) => { R.items.push({ key: item.key, name: item.name, g, per100: item.per100 }); draw(); }) }, '+ Ajouter un ingrédient'),
+        h('div', { class: 'lib-tx' }, h('b', {}, i.name), h('small', {}, i.per ? `${fmt(i.portions, 2)} portion${i.portions > 1 ? 's' : ''}` : `${fmt(i.g, 0)} g`)), h('div', { class: 'nu-ek' }, h('b', { class: 'num' }, fmt(ingVals(i).kcal, 0)), h('small', {}, 'kcal')))),
+      h('button', { type: 'button', class: 'nu-dash', onclick: () => addMeal(today(), null, (item, g) => { R.items.push(byPortion(item) ? { key: item.key, name: item.name, portions: g, per: item.per } : { key: item.key, name: item.name, g, per100: item.per100 }); draw(); }) }, '+ Ajouter un ingrédient'),
       h('div', { class: 'f-foot' }, cta('Enregistrer la recette', async () => {
         if (!R.name.trim()) return msg('Donne un nom à ta recette'); if (!R.items.length) return msg('Ajoute au moins un ingrédient');
         await putDoc('settings', 'recipe:' + R.id, { name: R.name.trim().slice(0, 80), portions: R.portions, items: R.items }); ov.close(); onDone && onDone(); }),
@@ -358,20 +362,23 @@ function daySum(t, tg, cls) {
 const KJ = 4.184;
 function createFood(pre = {}, onDone) {
   const ov = overlay('flow'), v = { name: pre.name || '', brand: '', code: pre.code || '', e: '', P: '', C: '', L: '', F: '', salt: '', sugar: '', serving: '' };
-  let unit = 'kcal';
+  let unit = 'kcal', base = pre.base || 'g';   // base : valeurs pour 100 g, ou pour 1 portion (poids inconnu)
   const inp = (k, ph) => h('input', { inputmode: k === 'name' || k === 'brand' ? 'text' : 'decimal', placeholder: ph ?? '—', value: v[k], oninput: e => { v[k] = e.target.value; if (k === 'e') conv(); } });
   const conv$ = h('small', { class: 'cf-conv' });
   const conv = () => { const x = num(v.e); conv$.textContent = x == null ? '' : unit === 'kJ' ? `= ${fmt(x / KJ, 0)} kcal` : `= ${fmt(x * KJ, 0)} kJ`; };
   const uBtn = u => h('button', { type: 'button', class: 'cf-u' + (unit === u ? ' on' : ''), onclick: () => { unit = u; draw(); } }, u);
+  const bBtn = (b, t) => h('button', { type: 'button', class: 'cf-u' + (base === b ? ' on' : ''), onclick: () => { base = b; draw(); } }, t);
+  const per = () => base === 'g' ? 'pour 100 g' : 'pour 1 portion';
   const save = async () => {
     const name = v.name.trim(); if (!name) return msg('Donne un nom à ton aliment');
     const P = num(v.P), C = num(v.C), L = num(v.L), e = num(v.e);
     let kcal = e == null ? null : unit === 'kJ' ? e / KJ : e;
     if (kcal == null && (P || C || L)) kcal = 4 * (P || 0) + 4 * (C || 0) + 9 * (L || 0);
-    if (kcal == null || kcal < 0 || kcal > 900) return msg('Indique l’énergie pour 100 g (ou au moins les macros)');
+    if (kcal == null || kcal < 0 || kcal > (base === 'g' ? 900 : 5000)) return msg(`Indique l’énergie ${per()} (ou au moins les macros)`);
     const g = k => num(v[k]) ?? null, code = String(v.code || '').replace(/\D/g, '');
-    const item = { key: 'my:' + uid(), name: name.slice(0, 80), brand: v.brand.trim().slice(0, 40), img: '', mine: true, ...(code ? { code } : {}), serving: num(v.serving) || null,
-      per100: { kcal: r1(kcal), P: P ?? 0, C: C ?? 0, L: L ?? 0, F: g('F'), salt: g('salt'), sugar: g('sugar'), sat: null, sodium: null, calcium: null, iron: null, vitc: null, potassium: null, magnesium: null } };
+    const vals = { kcal: r1(kcal), P: P ?? 0, C: C ?? 0, L: L ?? 0, F: g('F'), salt: g('salt'), sugar: g('sugar'), sat: null, sodium: null, calcium: null, iron: null, vitc: null, potassium: null, magnesium: null };
+    const item = { key: 'my:' + uid(), name: name.slice(0, 80), brand: v.brand.trim().slice(0, 40), img: '', mine: true, ...(code ? { code } : {}),
+      ...(base === 'g' ? { serving: num(v.serving) || null, per100: vals } : { per: vals }) };
     await putDoc('settings', 'foodlib:' + item.key, { item, n: 0, last: Date.now(), fav: false, hours: {} });
     ov.close(); msg(`${item.name} créé`); onDone && onDone(item);
   };
@@ -379,12 +386,14 @@ function createFood(pre = {}, onDone) {
     h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Mon aliment'), h('span', { class: 'circ-ph' })),
     h('div', { class: 'fo-k' }, 'Nom'), h('input', { class: 'qa-name', placeholder: 'ex : Tteok-bokki maison', value: v.name, oninput: e => { v.name = e.target.value; } }),
     h('div', { class: 'fo-k' }, 'Marque'), h('input', { class: 'qa-name', placeholder: 'Facultatif', value: v.brand, oninput: e => { v.brand = e.target.value; } }),
-    h('div', { class: 'fo-k row-k' }, h('span', {}, 'Énergie pour 100 g'), h('div', { class: 'cf-us' }, uBtn('kcal'), uBtn('kJ'))),
+    h('div', { class: 'fo-k row-k' }, h('span', {}, 'Valeurs'), h('div', { class: 'cf-us' }, bBtn('g', 'pour 100 g'), bBtn('portion', 'pour 1 portion'))),
+    base === 'portion' ? h('p', { class: 'mp-say sm' }, 'Pratique quand tu ne connais pas le poids : une glace, une barre, un plat de resto. Tu l’ajouteras en portions.') : '',
+    h('div', { class: 'fo-k row-k' }, h('span', {}, 'Énergie ' + per()), h('div', { class: 'cf-us' }, uBtn('kcal'), uBtn('kJ'))),
     h('label', { class: 'qa-k' }, inp('e'), h('span', {}, unit), conv$),
-    h('div', { class: 'fo-k' }, 'Macros pour 100 g'),
+    h('div', { class: 'fo-k' }, 'Macros ' + per()),
     h('div', { class: 'qa-m' }, [['P', 'Protéines', 'p'], ['C', 'Glucides', 'c'], ['L', 'Lipides', 'l']].map(([k, t, c]) => h('div', {}, h('label', { class: 'qa-b ' + c }, inp(k), h('span', {}, 'g')), h('small', {}, t)))),
     h('div', { class: 'fo-k' }, 'Autres, si l’étiquette les donne'),
-    ...[['F', 'Fibres', 'g'], ['sugar', 'Sucres', 'g'], ['salt', 'Sel', 'g'], ['serving', 'Une portion', 'g']].map(([k, t, u]) => h('div', { class: 'qa-r' }, h('label', {}, h('span', {}, t), inp(k), h('small', {}, u)))),
+    ...[['F', 'Fibres', 'g'], ['sugar', 'Sucres', 'g'], ['salt', 'Sel', 'g'], ...(base === 'g' ? [['serving', 'Une portion', 'g']] : [])].map(([k, t, u]) => h('div', { class: 'qa-r' }, h('label', {}, h('span', {}, t), inp(k), h('small', {}, u)))),
     h('div', { class: 'qa-r' }, h('label', {}, h('span', {}, 'Code-barres'), h('input', { class: 'cf-code', inputmode: 'numeric', placeholder: 'facultatif', value: v.code, oninput: e => { v.code = e.target.value; } }))),
     h('p', { class: 'mp-say sm' }, 'Sans énergie notée, je la calcule avec les macros (4 kcal par g de protéines et de glucides, 9 par g de lipides).'),
     h('div', { class: 'f-foot' }, cta('Créer l’aliment', save)))); conv(); };
@@ -401,7 +410,7 @@ function microView(d) {
   const ov = overlay('flow'), f = foodDoc(d), es = f.entries, tg = nutriTargets(d), t = totals(es), open = new Set();
   // la valeur est-elle connue pour cet aliment ? (fiche de l'aliment ; une saisie rapide ne connaît que ce qu'on a tapé)
   const known = (e, k) => { if (['kcal', 'P', 'C', 'L'].includes(k)) return true; const lib = D.settings.get('foodlib:' + e.key), it = lib && !lib.deleted ? lib.data.item : null;
-    return it ? it.per100 && it.per100[k] != null : (num(e[k]) || 0) > 0; };
+    const pv = it && (it.per100 || it.per); return it ? !!pv && pv[k] != null : (num(e[k]) || 0) > 0; };
   const goal = k => k === 'kcal' ? [tg.kcal, 'kcal'] : ['P', 'C', 'L'].includes(k) ? [tg[k], 'g'] : MICRO_REF[k] || null;
   const row = (k, label, sub) => {
     const u = (NUT.find(x => x[0] === k) || [])[2] || 'g', n = es.filter(e => known(e, k)).length, g = goal(k), v = t[k] || 0;
