@@ -116,18 +116,21 @@ async function scanBarcode(onCode, onType) {
 let nutriDay = null;
 function viewNutri() {
   const d = nutriDay || today(), isToday = d === today(), f = foodDoc(d), t = totals(f.entries), tg = nutriTargets(d), w = h('div', { class: 'nu' });
-  const go = n => { const nd = addDays(d, n); if (nd > today()) return; nutriDay = nd === today() ? null : nd; render(); };
+  // jusqu'à 14 jours à l'avance : pour prévoir ses repas (l'accueil, lui, s'arrête à aujourd'hui)
+  const maxD = addDays(today(), 14), future = d > today();
+  const go = n => { const nd = addDays(d, n); if (nd > maxD) return; nutriDay = nd === today() ? null : nd; render(); };
   w.append(h('div', { class: 'pg-bar' }, circBtn('back', () => {}, ''), h('div', { class: 'f-title' }, 'Nutrition'),
     h('div', { class: 'pill' }, h('button', { type: 'button', 'aria-label': 'Mes sources', onclick: openSources }, SVG(I.info)), h('button', { type: 'button', 'aria-label': 'Ajouter', onclick: () => addMeal(d) }, SVG(IC.plus)))));
   const lib = w.querySelector('.pg-bar .circ'); lib.replaceChildren(SVG(IC.shelf)); lib.setAttribute('aria-label', 'Mes recettes'); lib.onclick = () => recipesView();
-  w.append(h('div', { class: 'dnav' }, circBtn('back', () => go(-1), 'Jour précédent'), h('div', { class: 'dlabel' }, isToday ? 'Aujourd’hui' : longDate(d)),
-    h('button', { type: 'button', class: 'circ', disabled: isToday, onclick: () => go(1), 'aria-label': 'Jour suivant' }, SVG(I.chev))));
+  w.append(h('div', { class: 'dnav' }, circBtn('back', () => go(-1), 'Jour précédent'), h('div', { class: 'dlabel' }, isToday ? 'Aujourd’hui' : d === addDays(today(), 1) ? 'Demain' : d === addDays(today(), -1) ? 'Hier' : longDate(d)),
+    h('button', { type: 'button', class: 'circ', disabled: d >= maxD, onclick: () => go(1), 'aria-label': 'Jour suivant' }, SVG(I.chev))));
+  if (future) w.append(h('p', { class: 'mp-say sm' }, 'Repas ', h('em', { class: 'teal' }, 'prévus'), ' : ils comptent pour ce jour-là, sans rien refaire le moment venu.'));
   // le total du jour : bloc classique, sans dégradé
   // toucher le total ouvre le détail des nutriments (micronutriments compris)
   const sum = daySum(t, tg, 'nu-tap'); sum.onclick = () => microView(d); sum.querySelector('.ns-k').append(SVG(I.chev, 'nu-tap-ch')); w.append(sum);
   if (paused(d)) w.append(h('p', { class: 'mp-say sm' }, 'Diet Break : ', h('em', { class: 'teal' }, 'pas d’objectif'), ' ce jour-là. Note seulement si tu en as envie.'));
   if (f.fast) w.append(h('p', { class: 'mp-say sm' }, 'Jour de jeûne. ', h('em', { class: 'teal' }, '0 kcal'), ' compté pour ce jour.'));
-  else if (!f.entries.length) w.append(h('p', { class: 'mp-say sm' }, isToday ? `Rien de noté aujourd’hui. ${streakInfo().done ? 'Ta série est validée pour aujourd’hui.' : 'Ta série tient jusqu’à minuit.'}` : 'Rien de noté ce jour-là.'));
+  else if (!f.entries.length) w.append(h('p', { class: 'mp-say sm' }, isToday ? `Rien de noté aujourd’hui. ${streakInfo().done ? 'Ta série est validée pour aujourd’hui.' : 'Ta série tient jusqu’à minuit.'}` : future ? 'Rien de prévu pour l’instant : touche + sur un repas pour le préparer.' : 'Rien de noté ce jour-là.'));
   // le journal par repas : petit-déjeuner, déjeuner, dîner (avec le total de chacun et un + pour y ajouter)
   if (!f.fast) MEALS.forEach(([m, label]) => {
     const es = f.entries.filter(e => mealOf(e) === m), kc = totals(es).kcal;
