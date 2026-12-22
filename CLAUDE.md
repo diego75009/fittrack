@@ -38,7 +38,7 @@ Fichiers `static/coach/` : `01-base` (profil, calcul de dépense, données du jo
 
 ## Règles métier (à ne pas casser)
 
-- **Paliers de 200 kcal**, décidés par la tendance (moyenne des 7 derniers jours contre les 7 d'avant), **toujours proposés, jamais appliqués sans validation** de l'utilisateur.
+- **Paliers de 200 kcal**, décidés par la tendance (moyenne des 7 derniers jours contre les 7 d'avant), **toujours proposés, jamais appliqués sans validation** de l'utilisateur. Après un changement de palier, **attente de 7 jours** (28 en prise de masse) avant la proposition suivante (`coachPoint()`, d'après `paliers`) ; les boutons ±200 « à la main » restent disponibles.
 - Règles par phase (poids qui baisse / stagne / monte), affichées dans les fiches et appliquées par `coachPoint()` (`03-accueil.js`) — les deux doivent rester d'accord :
   - Recherche de maintenance : rien / +200 / la maintenance est le palier d'avant
   - Descente : rien / −200 / −200 (rythme visé 0,5 à 1 %/sem.)
