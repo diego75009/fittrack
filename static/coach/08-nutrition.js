@@ -125,6 +125,7 @@ function viewNutri() {
   // le total du jour : bloc classique, sans dégradé
   // toucher le total ouvre le détail des nutriments (micronutriments compris)
   const sum = daySum(t, tg, 'nu-tap'); sum.onclick = () => microView(d); sum.querySelector('.ns-k').append(SVG(I.chev, 'nu-tap-ch')); w.append(sum);
+  if (paused(d)) w.append(h('p', { class: 'mp-say sm' }, 'Diet Break : ', h('em', { class: 'teal' }, 'pas d’objectif'), ' ce jour-là. Note seulement si tu en as envie.'));
   if (f.fast) w.append(h('p', { class: 'mp-say sm' }, 'Jour de jeûne. ', h('em', { class: 'teal' }, '0 kcal'), ' compté pour ce jour.'));
   else if (!f.entries.length) w.append(h('p', { class: 'mp-say sm' }, isToday ? `Rien de noté aujourd’hui. ${streakInfo().done ? 'Ta série est validée pour aujourd’hui.' : 'Ta série tient jusqu’à minuit.'}` : 'Rien de noté ce jour-là.'));
   // le journal par repas : petit-déjeuner, déjeuner, dîner (avec le total de chacun et un + pour y ajouter)

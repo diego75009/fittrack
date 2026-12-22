@@ -46,7 +46,7 @@ Fichiers `static/coach/` : `01-base` (profil, calcul de dépense, données du jo
   - Régime inversé : +200 / +200 / rien, sauf près de la maintenance → +200 pour vérifier, bouton « C'est ma maintenance »
   - Prise de masse : +200 / rien / rien, point tous les 28 jours, 4 à 8 mois
   - Maintenance : +200 / rien / −200
-- **Diet Break** = tout en pause, sans fin fixée : pas d'objectif, de régulation ni de proposition. **Pesées ignorées** : hors de la tendance jusqu'à reprise.
+- **Diet Break** = tout en pause, sans fin fixée — ou **prévu à l'avance avec des dates** (`pause.from` → `pause.to`, reprise automatique le lendemain de `to` par `endPlannedPause()`) : pas d'objectif, de régulation ni de proposition. Utiliser `pauseOn(d)` / `paused(d)`, pas `p.pause && !p.pause.until`. **Pesées ignorées** : hors de la tendance jusqu'à reprise.
 - **Calories** : sans repas noté, l'app compte que l'objectif est respecté. Objectif du jour = base + bonus de pas (dernière pesée) + rattrapage des écarts de la semaine (¼ de journée max par jour).
 - **Série (flamme)** : un jour compte si l'objectif de pas est atteint ; elle tient jusqu'à minuit.
 - **Comparaison hebdo du poids** (« cette semaine vs semaine dernière », semaine lundi → aujourd'hui même partielle) : ne pas la modifier.

@@ -3,7 +3,21 @@
    Termes et règles repris de la méthode de l'utilisateur. « En pause » (Diet Break) : plus aucun
    objectif ni jugement jusqu'à ce qu'il reprenne. Pesées ignorées : hors de la tendance jusqu'à reprise. */
 const ignoredW = d => { const ig = coach().ignore; return !!(ig && d >= ig.from && (!ig.until || d <= ig.until)); };
-const paused = d => { const ps = coach().pause; return !!(ps && ps.from && d >= ps.from && !ps.until); };
+// Diet Break : en cours le jour d, ou prévu à l'avance avec des dates (from → to, reprise automatique après to)
+const pauseOn = (d = today()) => { const ps = coach().pause; return !!(ps && !ps.until && (!ps.from || d >= ps.from) && (!ps.to || d <= ps.to)); };
+const pausePlanned = () => { const ps = coach().pause; return !!(ps && !ps.until && ps.from && ps.from > today()); };
+const paused = d => { const ps = coach().pause; return !!(ps && ps.from && pauseOn(d)); };
+const shortDate = d => { const [, m, j] = d.split('-'); return `${+j} ${['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][+m - 1]}`; };
+const pauseDates = ps => ps.to ? `du ${shortDate(ps.from)} au ${shortDate(ps.to)}` : `depuis le ${shortDate(ps.from)}`;
+// prévoir ou annuler une pause : seules les dates changent (pas de nouveau palier, le compteur de jours continue)
+async function setPause(pause) { const np = { ...coach(), pause }; if (!pause) delete np.pause; await putDocs([['settings', CP_KEY, np]]); await loadAll(); render(); }
+// fin d'une pause prévue : je remets tes objectifs d'avant, une seule fois
+let PAUSE_END_BUSY = false;
+function endPlannedPause() {
+  const p = coach(), ps = p.pause; if (PAUSE_END_BUSY || !ps || ps.until || !ps.to || today() <= ps.to) return;
+  PAUSE_END_BUSY = true; const b = ps.back || {};
+  applyKcal(b.kcal || num(p.kcal), { pause: null, phase: b.phase || p.phase, lastDecision: today() }, 'fin de la pause prévue').then(() => msg('Ta pause est finie : tu reprends tes objectifs d’avant')).finally(() => { PAUSE_END_BUSY = false; });
+}
 const FOOT = 'Un palier, c’est 200 kcal (exemple : +50 g de glucides). Après chaque changement de palier, j’attends d’avoir assez de jours sur ce palier avant de juger.';
 const SOUFFLER = ['Tu as besoin de souffler', 'Le Diet Break met tout en pause.'];
 const PH_GUIDE = {
@@ -77,7 +91,7 @@ function phaseSheet(target, manual) {
       disclaimer('Je ne suis pas un dispositif médical : ces chiffres sont des estimations, pas un avis médical.'),
       h('div', { class: 'f-foot' }, cta(manual ? 'Confirmer' : G.cta, async () => {
         const mine = M.P !== adv.P || M.L !== adv.L || M.F !== adv.F;
-        await applyKcal(to, { phase: target, phaseStart: today(), pause: null, reset: null, ...(mine ? { macroManual: true, P: M.P, L: M.L, F: M.F } : { macroManual: false, P: null, L: null, F: null }) }, ph[1] + (manual ? ' (mon choix)' : ''));
+        await applyKcal(to, { phase: target, phaseStart: today(), pause: pausePlanned() ? coach().pause : null, reset: null, ...(mine ? { macroManual: true, P: M.P, L: M.L, F: M.F } : { macroManual: false, P: null, L: null, F: null }) }, ph[1] + (manual ? ' (mon choix)' : ''));
         document.querySelectorAll('.ov').forEach(o => o.close()); }), cta('Pas maintenant', () => ov.close(), 'ghost'))));
   };
   draw();
@@ -97,8 +111,21 @@ function sinceSheet(o) {
     h('div', { class: 'f-foot' }, cta(sel === today() ? 'À partir d’aujourd’hui' : `À partir du ${fmtDate(sel).slice(0, 5)}`, () => { ov.close(); o.done(sel); }), cta('Pas maintenant', () => ov.close(), 'ghost'))));
   draw();
 }
-// Diet Break : tout en pause, sans fin fixée
-function dietBreak() {
+// Diet Break : tout en pause, sans fin fixée — ou prévu à l'avance avec des dates
+function dietBreak() { actions('Diet Break', [['Dès maintenant (sans date de fin)', dietBreakNow], ['Prévoir des dates (vacances…)', () => planBreak()]]); }
+function planBreak(cur) {
+  const ov = overlay('flow'), from = h('input', { type: 'date', class: 'qa-name', min: today(), value: cur ? cur.from : addDays(today(), 1) }), to = h('input', { type: 'date', class: 'qa-name', min: today(), value: cur ? cur.to : addDays(today(), 8) });
+  ov.append(h('div', { class: 'f-in' }, h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Pause prévue'), h('span', { class: 'circ-ph' })),
+    h('div', { class: 'ask' }, h('h3', { class: 'q' }, 'Tes dates de pause'), h('p', { class: 'qs' }, 'Vacances, voyage, fêtes : pendant ces jours, plus aucun objectif, régulation ni proposition. Tu n’as rien à noter.')),
+    h('div', { class: 'fo-k' }, 'Premier jour'), from, h('div', { class: 'fo-k' }, 'Dernier jour'), to,
+    h('p', { class: 'note' }, 'Le lendemain du dernier jour, tu reprends tout seul tes objectifs d’avant la pause.'),
+    h('div', { class: 'f-foot' }, cta(cur ? 'Enregistrer les dates' : 'Prévoir ma pause', async () => {
+      const a = from.value, b = to.value; if (!a || !b) return msg('Choisis les deux dates'); if (b < a) return msg('Le dernier jour doit être après le premier'); if (b < today()) return msg('Ces dates sont déjà passées');
+      // pas de « back » figé : pendant la pause rien ne bouge, donc au retour je reprends ta phase et ton palier du moment
+      await setPause({ from: a, to: b, back: {} }); document.querySelectorAll('.ov').forEach(o => o.close()); msg(`Pause prévue ${pauseDates({ from: a, to: b })}`); }),
+      cur ? cta('Annuler ma pause prévue', async () => { await setPause(null); msg('Pause annulée'); document.querySelectorAll('.ov').forEach(o => o.close()); }, 'ghost danger') : cta('Pas maintenant', () => ov.close(), 'ghost'))));
+}
+function dietBreakNow() {
   sinceSheet({ title: 'Diet Break', steps: 2, q: 'Depuis quand es-tu en pause ?', sub: 'Tes 14 derniers jours de calories.', n: 14, kind: 'kcal', val: d => dayData(d).kcal ?? baseTarget(d),
     hint: 'Touche le premier jour de ta pause.', done: from => {
       const ov = overlay('flow');
@@ -114,10 +141,10 @@ function pauseSheet() {
   const p = coach(), ps = p.pause, b = ps.back || {}, n = dayNum(today()) - dayNum(ps.from) + 1, wk = b.since ? Math.floor((dayNum(ps.from) - dayNum(b.since)) / 7) + 1 : 1;
   const ov = overlay('flow'), back = async (patch, why) => { await applyKcal(b.kcal || num(p.kcal), { pause: null, ...patch }, why); document.querySelectorAll('.ov').forEach(o => o.close()); };
   ov.append(h('div', { class: 'f-in' }, h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Ma pause'), h('span', { class: 'circ-ph' })),
-    h('div', { class: 'pg-k' }, 'Diet Break'), h('p', { class: 'mt-stats' }, `depuis le ${longDate(ps.from)} · ${n === 1 ? '1er' : n + 'e'} jour`),
+    h('div', { class: 'pg-k' }, 'Diet Break'), h('p', { class: 'mt-stats' }, ps.to ? `${pauseDates(ps)} · ${n === 1 ? '1er' : n + 'e'} jour` : `depuis le ${longDate(ps.from)} · ${n === 1 ? '1er' : n + 'e'} jour`),
     h('p', { class: 'mp-say phs-say' }, 'En pause.'), h('p', { class: 'note' }, 'Plus aucun objectif ni jugement. Juste une pause.'),
     h('div', { class: 'rows' }, h('div', { class: 'row' }, h('div', {}, h('small', {}, 'AVANT LA PAUSE'), h('b', {}, `${phaseOf(b.phase || p.phase)[1]} · ${b.kcal || p.kcal} kcal · ${wk === 1 ? '1re' : wk + 'e'} semaine`))),
-      h('div', { class: 'row' }, h('div', {}, h('small', {}, 'AU RETOUR'), h('b', {}, `Tu reprends tes objectifs d’avant la pause, dès aujourd’hui.`)))),
+      h('div', { class: 'row' }, h('div', {}, h('small', {}, 'AU RETOUR'), h('b', {}, ps.to ? `Tu reprends tes objectifs d’avant la pause le ${shortDate(addDays(ps.to, 1))}, tout seul.` : `Tu reprends tes objectifs d’avant la pause, dès aujourd’hui.`)))),
     h('div', { class: 'f-foot' }, cta('Reprendre où je me suis arrêté', () => back({ phase: b.phase || p.phase, lastDecision: today() }, 'fin de la pause')),
       cta('Me préparer à perdre du gras', () => { ov.close(); phaseSheet('cut'); }, 'ghost'),
       cta('Rechercher ma nouvelle maintenance optimisée', () => { ov.close(); phaseSheet('search'); }, 'ghost'))));
@@ -174,15 +201,16 @@ function toPhase() {
 function phaseChoiceList() {
   const p = coach(), ph = p.phase, ig = p.ignore && !p.ignore.until, k = num(p.kcal) || kcalOf(p);
   const o = (t, s, fn) => h('button', { type: 'button', class: 'mp-o', onclick: fn }, h('b', {}, t), s ? h('small', {}, s) : '');
-  if (p.pause && !p.pause.until) return [o('Voir ma pause', 'Reprendre où je me suis arrêté, ou changer de cap', pauseSheet)];
+  if (pauseOn()) return [o('Voir ma pause', 'Reprendre où je me suis arrêté, ou changer de cap', pauseSheet)];
   const list = [];
+  if (pausePlanned()) list.push(o('Ma pause prévue', `${pauseDates(p.pause)} · modifier ou annuler`, () => planBreak(p.pause)));
   if (ph === 'up') list.push(o('Reprendre ma descente calorique', 'Ma remontée est finie', () => phaseSheet('cut')));
   if (ph === 'cut') list.push(o('Remonter mes calories', 'Je suis épuisé et je ne perds plus', () => phaseSheet('up')));
   if (ph === 'cut' || ph === 'up') list.push(o('Commencer mon régime inversé', 'J’ai retrouvé la composition que je voulais', () => phaseSheet('reverse')));
   if (ph === 'reverse') list.push(o('C’est ma maintenance', 'Mon poids est stable à ce palier', () => applyKcal(k, { phase: 'maint', maint: k, phaseStart: today() }, 'maintenance trouvée')));
   if (ph === 'maint' || ph === 'search') list.push(o('Perdre du gras', 'Commencer une descente calorique', () => phaseSheet('cut')), o('Prendre du poids', 'Commencer une prise de masse', () => phaseSheet('bulk')));
   if (ph === 'bulk') list.push(o('Finir ma prise de masse', 'Sécher ou me stabiliser', () => actions('Et maintenant ?', [['Une descente calorique', () => phaseSheet('cut')], ['La maintenance', () => phaseSheet('maint')]])));
-  list.push(o('Diet Break', 'J’ai besoin d’une pause', dietBreak));
+  if (!pausePlanned()) list.push(o('Diet Break', 'J’ai besoin d’une pause, maintenant ou à des dates prévues', dietBreak));
   if (ph === 'cut' && !p.reset) list.push(o('Reset', 'Une descente puis une remontée', () => actions('Reset', [4, 6].map(n => [`Sur ${n} semaines`, () => applyKcal(k - PALIER, { reset: { start: today(), base: k, weeks: n } }, 'Reset')]))));
   list.push(ig ? o('Reprendre mes pesées', 'C’est passé', resumeWeights) : o('Ignorer mes pesées', 'Je suis blessé, malade, en voyage…', ignoreWeights));
   list.push(o('Modifier mes objectifs moi-même', 'Mes pas, mes calories, mes macros, ou ma phase', () => actions('Modifier moi-même', [['Mes pas, calories et macros', myGoals], ['Ma phase', toPhase]])));
@@ -195,12 +223,12 @@ function phaseChoices() {
 }
 // la page « Ma phase », en touchant le nom de la phase sur l'accueil
 function phaseHub() {
-  const p = coach(), ov = overlay('flow'), c = coachPoint(), ig = p.ignore && !p.ignore.until, pz = p.pause && !p.pause.until;
+  const p = coach(), ov = overlay('flow'), c = coachPoint(), ig = p.ignore && !p.ignore.until, pz = pauseOn();
   const tr = trend(today(), 7), r = tr ? tr.rate : null;
   const say = pz ? ['En pause.', 'Plus aucun objectif ni jugement. Juste une pause.'] : ig ? [['Ton poids est ', h('em', { class: 'o' }, 'ignoré'), '.'], 'J’ignore tes pesées jusqu’à ce que tu me dises de reprendre.']
     : r === null ? [['J’', h('em', { class: 'teal' }, 'observe'), '.'], 'Il me manque encore des données pour t’accompagner.'] : [[`Ton poids ${r < -0.25 ? 'baisse' : r > 0.25 ? 'monte' : 'stagne'}.`], c ? c.text : ''];
   ov.append(h('div', { class: 'f-in' }, h('div', { class: 'pg-bar' }, circBtn('back', () => ov.close(), 'Retour'), h('div', { class: 'f-title' }, 'Ma phase'), circBtn('info', () => phaseSheet(p.phase), 'Comment marche ma phase')),
-    h('div', { class: 'pg-k' }, pz ? 'Diet Break' : phaseOf(p.phase)[1]), h('p', { class: 'mt-stats' }, pz ? `pause · depuis le ${fmtDate(p.pause.from).slice(0, 5)}` : ig ? `ce matin · pesées ignorées depuis le ${fmtDate(p.ignore.from).slice(0, 5)}` : 'ce matin'),
+    h('div', { class: 'pg-k' }, pz ? 'Diet Break' : phaseOf(p.phase)[1]), h('p', { class: 'mt-stats' }, pz ? `pause · ${pauseDates(p.pause)}` : ig ? `ce matin · pesées ignorées depuis le ${fmtDate(p.ignore.from).slice(0, 5)}` : 'ce matin'),
     h('p', { class: 'mp-say phs-say' }, ...[].concat(say[0])), h('p', { class: 'note' }, say[1]), h('div', { class: 'gap' }),
     ...phaseChoiceList(), disclaimer('Je ne suis pas un dispositif médical : ces chiffres sont des estimations, pas un avis médical.')));
 }

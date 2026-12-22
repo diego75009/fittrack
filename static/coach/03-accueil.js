@@ -55,7 +55,7 @@ function coachPoint() {
   if (!p.nutriDone || !k) return null;
   const every = p.phase === 'bulk' ? 28 : 7, since = p.lastDecision ? dayNum(t) - dayNum(p.lastDecision) : 999;
   const base = { p, k, m, every };
-  if (p.pause && !p.pause.until) return null;   // Diet Break : plus aucun objectif ni jugement
+  if (pauseOn()) return null;   // Diet Break : plus aucun objectif ni jugement
   if (p.ignore && !p.ignore.until) return { ...base, prop: { kcal: k, patch: {} }, title: 'On garde', text: 'Tes pesées sont ignorées : je garde ton palier jusqu’à ce que tu reprennes.' };
   if (p.reset) {
     const w = Math.floor((dayNum(t) - dayNum(p.reset.start)) / 7), L = p.reset.weeks || 4, plan = L === 6 ? [-PALIER, -2 * PALIER, -3 * PALIER, -2 * PALIER, -PALIER, 0] : [-PALIER, -2 * PALIER, -PALIER, 0], next = w + 1;
@@ -114,7 +114,7 @@ function phasePicker() {
     if (k === p.phase) return;
     const nk = startKcal(p, k);
     if (!confirm(`Passer en ${t.toLowerCase()} ? Ton objectif deviendrait ${nk} kcal.`)) return;
-    applyKcal(nk, { phase: k, phaseStart: today(), pause: null, reset: null }, 'changement de phase');
+    applyKcal(nk, { phase: k, phaseStart: today(), pause: pausePlanned() ? coach().pause : null, reset: null }, 'changement de phase');
   }]));
 }
 function coachCard() {
@@ -149,12 +149,13 @@ function compareDay(d) {
 
 /* ====== écran d'accueil ====== */
 function viewHome() {
+  endPlannedPause();
   const d = dayView || today(), isToday = d === today(), x = dayData(d), p = coach();
   const w = h('div', { class: 'mp' });
   const go = nd => { if (nd > today()) return; dayView = nd === today() ? null : nd; render(); };
   w.append(topBar(),
     h('div', { class: 'mp-ph' }, circBtn('back', () => go(addDays(d, -1)), 'Jour précédent'),
-      h('button', { type: 'button', class: 'ph', onclick: phaseHub }, h('div', { class: 'ph-t' }, (p.pause && !p.pause.until ? 'Diet Break' : (p.reset ? 'Reset · ' : '') + phaseOf(p.phase)[1])),
+      h('button', { type: 'button', class: 'ph', onclick: phaseHub }, h('div', { class: 'ph-t' }, (pauseOn(d) ? 'Diet Break' : (p.reset ? 'Reset · ' : '') + phaseOf(p.phase)[1])),
         h('div', { class: 'ph-s' }, (isToday ? 'ce matin' : longDate(d)) + ' · tendance de 7 jours')),
       isToday ? circBtn('info', openSources, 'Mes sources') : circBtn('chev', () => go(addDays(d, 1)), 'Jour suivant')));
   // les quatre lignes
@@ -182,10 +183,11 @@ function viewHome() {
   w.append(h('button', { type: 'button', class: 'mp-hist', onclick: () => historyView() }, SVG(ICO.avg), 'Historique', h('small', {}, 'poids · pas · calories'), SVG(I.chev)));
   // la phrase
   const tr = trend(d, 7), r = tr ? tr.rate : null;
-  const say = p.pause && !p.pause.until ? ['En ', h('em', { class: 'teal' }, 'pause'), '.'] : p.ignore && !p.ignore.until ? ['Ton poids est ', h('em', { class: 'o' }, 'ignoré'), '.']
+  const say = pauseOn(d) ? ['En ', h('em', { class: 'teal' }, 'pause'), '.'] : p.ignore && !p.ignore.until ? ['Ton poids est ', h('em', { class: 'o' }, 'ignoré'), '.']
     : r === null ? ['Il me faut ', h('em', { class: 'gold' }, '3 pesées'), ' par semaine pour lire ta tendance.']
     : r < -0.25 ? ['Ton poids ', h('em', { class: 'gold' }, 'baisse'), ' encore.'] : r > 0.25 ? ['Ton poids ', h('em', { class: 'o' }, 'monte'), '.'] : ['Ton poids ', h('em', { class: 'teal' }, 'stagne'), '.'];
   w.append(h('p', { class: 'mp-say' }, ...say));
+  if (pausePlanned()) w.append(h('p', { class: 'note' }, `Pause prévue ${pauseDates(p.pause)} : pendant ces jours, plus d’objectif ni de proposition.`));
   if (isToday && p.nutriDone) { const si = streakInfo(); w.insertBefore(h('p', { class: 'streak-l' + (si.done ? ' ok' : '') }, SVG(I.flame), si.text), w.querySelector('.mp-say')); }
   // je te propose
   const c = coachPoint();
