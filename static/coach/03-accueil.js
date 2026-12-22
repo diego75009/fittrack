@@ -63,6 +63,14 @@ function coachPoint() {
     if (next >= plan.length) return { ...base, prop: { kcal: p.reset.base, patch: { reset: null } }, title: 'Fin du Reset', text: `Le Reset est fini : tu reviens à ${p.reset.base} kcal.` };
     return { ...base, prop: { kcal: p.reset.base + plan[next], patch: {} }, title: `Reset · semaine ${next + 1} sur ${L}`, text: next < L / 2 ? 'On descend encore d’un palier.' : 'On remonte d’un palier.' };
   }
+  // après un changement de palier, j'attends 7 jours (28 en prise de masse) avant de juger : avant, la moyenne des
+  // 7 derniers jours contient encore surtout des jours à l'ancien palier
+  const pals = p.paliers || []; let changed = null;
+  for (let i = pals.length - 1; i > 0; i--) if (pals[i].kcal !== pals[i - 1].kcal) { changed = pals[i].date; break; }
+  const onIt = changed ? dayNum(t) - dayNum(changed) : 999;
+  if (onIt < every) { const left = every - onIt;
+    return { ...base, wait: left, prop: { kcal: k, patch: {} }, title: 'On garde',
+      text: `Tu es à ${k} kcal depuis le ${shortDate(changed)} : j’attends ${every} jours sur ce palier avant de juger. Prochain point dans ${left} jour${left > 1 ? 's' : ''}.` }; }
   const tr = trend(t, every === 28 ? 28 : 7), adh = adherence(t);
   if (!tr) return { ...base, prop: { kcal: k, patch: {} }, title: 'On garde', text: 'Pèse-toi au moins 3 matins par semaine : je compare la moyenne de cette semaine à celle d’avant.' };
   if (adh && Math.abs(adh.diff) > 150) return { ...base, tr, adh, prop: { kcal: k, patch: {} }, title: 'Tes calories d’abord',
