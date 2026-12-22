@@ -112,6 +112,8 @@ const I = {
   dumb: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   flame: '<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 1.5.8 2.5 2 2.5-1-3 0-6 1-8z"/>',
 };
+// durée en minutes → « 45 min » ou « 1 h 05 »
+const fmtDur = m => { m = Math.max(0, Math.round(m)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${pad(m % 60)}`; };
 const circBtn = (icon, fn, label) => h('button', { type: 'button', class: 'circ', onclick: fn, 'aria-label': label }, SVG(I[icon]));
 const segBar = (n, i) => h('div', { class: 'segs' }, Array.from({ length: n }, (_, k) => h('i', { class: k <= i ? 'on' : '' })));
 const cta = (t, fn, cls) => h('button', { type: 'button', class: 'cta ' + (cls || ''), onclick: fn }, t);

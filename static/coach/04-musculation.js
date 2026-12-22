@@ -48,7 +48,7 @@ function muscuHome() {
       hist.append(h('button', { type: 'button', class: 'row link', onclick: () => actions(`${x.name} · ${fmtDate(x.date)}`, [
         ['Modifier cette séance', () => { draft = { id: x.id, date: x.date, name: x.name, notes: x.notes || '', duration: x.duration_min ?? '', exercises: exsOf(x) }; render(); scrollTo(0, 0); }],
         ['Supprimer cette séance', () => { if (confirm('Supprimer cette séance ?')) act(() => api('DELETE', '/api/workouts/' + x.id)); }, 'danger']]) },
-        h('div', {}, h('b', {}, x.name), h('small', {}, `${longDate(x.date)} · ${g.length} exercices · ${x.sets.length} séries`)), SVG(I.chev, 'chev')));
+        h('div', {}, h('b', {}, x.name), h('small', {}, `${longDate(x.date)}${x.duration_min ? ' · ' + fmtDur(x.duration_min) : ''} · ${g.length} exercices · ${x.sets.length} séries`)), SVG(I.chev, 'chev')));
     }
     w.append(hist);
   }
@@ -88,7 +88,7 @@ function sessionView() {
       const chk = () => { const sv = ex.sets.filter(t => t.weight !== '' && t.reps !== ''), c = exCfg(ex.name.trim());
         const ok = sv.length && ex.sets.every(t => t.done) && sv.every(t => parseFloat(t.reps) >= c.rep_max) && Math.max(...sv.map(t => parseFloat(t.weight))) > 0;
         if (ok) { const top = Math.max(...sv.map(t => parseFloat(t.weight))); up.hidden = false; up.textContent = `Objectif atteint : la prochaine fois, passe à ${fmt(top + c.increment, 2)} kg.`; if (built && !ex.reached) ding(); } else up.hidden = true; ex.reached = !!ok; };
-      const sets = h('div', { class: 'sets2' }, h('div', { class: 'st-h' }, h('span', {}, '#'), h('span', {}, 'Avant'), h('span', {}, 'kg'), h('span', {}, 'reps'), h('span', {})));
+      const sets = h('div', { class: 'sets2' }, h('div', { class: 'st-h' }, h('span', {}, '#'), h('span', {}, 'Avant'), h('span', {}, 'kg'), h('span', {}, 'reps'), h('span', {}, 'RIR'), h('span', {})));
       ex.sets.forEach((s, j) => {
         const p0 = prev[j], q = (s.tw != null || s.tr != null) ? { weight: s.tw ?? (p0 ? p0.weight : ''), reps: s.tr ?? (p0 ? p0.reps : '') } : p0;
         const row = h('div', { class: 'st-r' }), ck = h('button', { type: 'button', class: 'ck', 'aria-label': 'Valider la série' }, SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'));
@@ -96,8 +96,12 @@ function sessionView() {
         const wIn = h('input', { inputmode: 'decimal', placeholder: q && q.weight !== '' ? String(q.weight) : '–', value: s.weight, oninput: e => { s.weight = e.target.value.replace(',', '.'); s.done = s.weight !== '' && s.reps !== ''; paint(); } });
         const rIn = h('input', { inputmode: 'numeric', placeholder: q && q.reps !== '' ? String(q.reps) : '–', value: s.reps, oninput: e => { s.reps = e.target.value; s.done = s.weight !== '' && s.reps !== ''; paint(); } });
         ck.onclick = () => { if (!s.done) { if (s.weight === '' && q) s.weight = q.weight; if (s.reps === '' && q) s.reps = q.reps; wIn.value = s.weight; rIn.value = s.reps; s.done = s.weight !== '' && s.reps !== ''; if (s.done) startRest(ex.name); } else s.done = false; paint(); };
+        // RIR : touche pour passer de – à 0, 1, 2, puis échauffement
+        const RC = [undefined, 0, 1, 2, 'w'], rb = h('button', { type: 'button', class: 'st-rir', 'aria-label': 'RIR' });
+        const paintR = () => { rb.className = 'st-rir' + (s.rir === undefined ? '' : ' r' + s.rir); rb.textContent = s.rir === undefined ? '–' : s.rir === 'w' ? 'Éch.' : String(s.rir); };
+        rb.onclick = () => { s.rir = RC[(RC.indexOf(s.rir) + 1) % RC.length]; paintR(); upd(); }; paintR();
         row.append(h('span', { class: 'st-no num' }, String(j + 1)), h('span', { class: 'st-prev' }, p0 ? `${fmt(p0.weight, 2)}×${p0.reps}` : '–'),
-          h('label', { class: 'slant' }, wIn), h('label', { class: 'slant' }, rIn), ck);
+          h('label', { class: 'slant' }, wIn), h('label', { class: 'slant' }, rIn), rb, ck);
         let tx = 0; row.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
         row.addEventListener('touchend', e => { if (tx - e.changedTouches[0].clientX > 90 && confirm(`Retirer la série ${j + 1} ?`)) { ex.sets.splice(j, 1); draw(); } });
         sets.append(row); paint();
@@ -121,11 +125,13 @@ function saveSession() {
   const sets = [];
   for (const ex of draft.exercises) for (const s of ex.sets) if (s.done && s.rir !== 'w') sets.push({ exercise: ex.name.trim(), weight: s.weight === '' ? 0 : s.weight, reps: s.reps, rpe: typeof s.rir === 'number' ? 10 - s.rir : null });
   if (!draft.name.trim()) return msg('Donne un nom à la séance');
+  // durée : du début de la séance à son enregistrement (une séance modifiée garde la sienne)
+  const dur = draft.id ? draft.duration : draft.started ? Math.min(600, Math.max(1, Math.round((Date.now() - draft.started) / 60000))) : draft.duration;
   act(async () => { if (D.settings.get('hideprog:' + draft.name.trim())) await delDoc('settings', 'hideprog:' + draft.name.trim());
-    await api('POST', '/api/workouts', { id: draft.id, date: draft.date, name: draft.name.trim(), notes: draft.notes, duration_min: draft.duration, sets });
+    await api('POST', '/api/workouts', { id: draft.id, date: draft.date, name: draft.name.trim(), notes: draft.notes, duration_min: dur === '' ? null : dur, sets });
     for (const ex of draft.exercises) { const n = ex.name.trim(), e = D.exercises.get(n); if (!n || ex.setup === undefined || (ex.setup || '') === ((e && !e.deleted && e.data.setup) || '')) continue;
       const base = e && !e.deleted ? { ...e.data } : { rep_min: 6, rep_max: 12, increment: 2.5 }; if (ex.setup.trim()) base.setup = ex.setup.trim().slice(0, 500); else delete base.setup; await putDoc('exercises', n, base); }
-    draft = null; }, draft.id ? 'Modifications enregistrées' : 'Séance enregistrée');
+    draft = null; }, draft.id ? 'Modifications enregistrées' : `Séance enregistrée${dur ? ' · ' + fmtDur(dur) : ''}`);
 }
 
 /* ====== Profil ====== */
