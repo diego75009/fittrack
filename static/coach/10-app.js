@@ -82,7 +82,7 @@ function restoreWip() {
 }
 restoreWip();
 const _render2 = render;
-render = function () { _render2(); saveWip(); };
+render = function () { if (draft && !draft.id && !draft.started) draft.started = Date.now(); _render2(); saveWip(); };
 ['pagehide', 'blur'].forEach(ev => window.addEventListener(ev, saveWip));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveWip(); });
 document.addEventListener('input', () => { clearTimeout(saveWip.t); saveWip.t = setTimeout(saveWip, 400); }, true);
@@ -120,7 +120,7 @@ initApp().then(async () => {
    iOS garde souvent l'ancienne version en mémoire : je vérifie s'il y a du nouveau à chaque retour dans l'app,
    et je recharge une fois quand la nouvelle version prend la main (la séance en cours est sauvée avant).
    APP_V doit suivre le numéro de CACHE dans sw.js (affiché dans Profil → Synchro). */
-const APP_V = 25;
+const APP_V = 26;
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || reloaded) return; reloaded = true; try { saveWip(); } catch (e) { } location.reload(); });

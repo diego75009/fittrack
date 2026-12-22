@@ -363,7 +363,7 @@ body[data-view=weight]{padding-top:calc(6px + env(safe-area-inset-top))}
 .ex-up{background:var(--good-soft);color:var(--teal);border-radius:12px;padding:10px 12px;font-weight:600;font-size:14px}
 .ex-up[hidden]{display:none}
 .sets2{margin-top:10px}
-.st-h,.st-r{display:grid;grid-template-columns:2.2em 1fr 6.2em 5.2em 48px;align-items:center;gap:8px}
+.st-h,.st-r{display:grid;grid-template-columns:2.2em 1fr 6.2em 5.2em 2.6em 48px;align-items:center;gap:8px}
 .st-h{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:0 0 6px}.st-h span:nth-child(n+3){text-align:center}
 .st-r{padding:7px 0;border-top:1px solid #242424;transition:background .15s}
 .st-r.done{background:linear-gradient(90deg,transparent,rgba(79,179,174,.12),transparent)}
@@ -379,7 +379,7 @@ body[data-view=weight]{padding-top:calc(6px + env(safe-area-inset-top))}
 .redit .card{background:#171717;border:1px solid #262626;border-left:0;border-radius:22px;padding:16px}
 .redit .card input,.redit .card textarea{background:#222}
 .redit button.dark{background:var(--cream);color:#111;width:100%;padding:18px!important;border-radius:18px;font-size:17px}
-@media(max-width:380px){.st-h,.st-r{grid-template-columns:1.8em 1fr 5.4em 4.4em 44px;gap:6px}.st-r .slant input{font-size:19px}.mu-n{font-size:21px}}
+@media(max-width:380px){.st-h,.st-r{grid-template-columns:1.8em 1fr 5.2em 4.2em 2.4em 42px;gap:6px}.st-r .slant input{font-size:19px}.mu-n{font-size:21px}}
 /* Accueil */
 .home{position:relative}
 .home .art{position:absolute;left:-20px;top:120px;width:60%;height:560px;background:center/contain no-repeat;pointer-events:none;opacity:.5}
@@ -769,6 +769,10 @@ button.streak{background:none;padding:0;color:#777}
 @media(max-width:380px){.slant{width:128px}.slant input{font-size:26px}.cs-v{font-size:17px}}
 @media(prefers-reduced-motion:reduce){.rec *{animation:none!important}}
 
+/* séance : RIR dans la vue liste, durée (04-musculation.js) */
+.st-rir{min-width:0;height:40px;padding:0;border-radius:10px;background:#222;color:var(--muted);font-family:var(--wide);font-size:14px}
+.st-rir.r0{background:#f0582a;color:#111}.st-rir.r1{background:#f0973a;color:#111}.st-rir.r2{background:var(--gold);color:#111}.st-rir.rw{background:#3a3a3a;color:var(--ink);font-size:11px}
+.fo-clock{color:var(--muted);font-size:14px;margin-top:2px}
 /* fiche d'un aliment (08-nutrition.js : foodPage) */
 .fd-t{font-family:var(--wide);font-size:32px;line-height:1.1;margin:6px 0 8px;text-transform:none}
 .fd-s{color:var(--muted);font-size:15px;margin:0 0 18px}.fd-s b{font-family:var(--wide);text-transform:uppercase;color:#a7a39b;font-weight:400}
@@ -1459,7 +1463,7 @@ function startRest(name) {
   restUI().hidden = false; clearInterval(REST.tick); REST.tick = setInterval(restTick, 250); restTick();
 }
 function stopRest() { clearInterval(REST.tick); REST.tick = null; if (REST.el) REST.el.hidden = true; }
-const exsOf = (x, done = true) => groupSets(x.sets).map(([name, ss]) => ({ name, sets: ss.map(s => done ? ({ weight: s.weight, reps: s.reps, done: true }) : ({ weight: '', reps: '', done: false })) }));
+const exsOf = (x, done = true) => groupSets(x.sets).map(([name, ss]) => ({ name, sets: ss.map(s => done ? ({ weight: s.weight, reps: s.reps, done: true, ...(s.rpe != null ? { rir: 10 - s.rpe } : {}) }) : ({ weight: '', reps: '', done: false })) }));
 let rdraft = null;
 const hiddenProgs = () => new Set(live('settings').filter(d => d.key.startsWith('hideprog:')).map(d => d.key.slice(9)));
 const deleteProg = name => act(async () => {
