@@ -193,14 +193,15 @@ function viewHome() {
   const c = coachPoint();
   if (c && p.nutriDone) {
     const k = c.k, nk = c.prop ? c.prop.kcal : k, up = nk > k, dn = nk < k;
-    const box = h('div', { class: 'mp-prop' }, h('div', { class: 'mp-k' }, 'Je te propose'),
-      h('div', { class: 'mp-big' }, h('b', { class: 'num' }, String(nk)), h('span', {}, nk === k ? ' kcal par jour, comme maintenant' : ` kcal par jour, au lieu de ${k}`)),
+    // une phrase claire : on garde, je te propose de descendre à…, je te propose de monter à…
+    const box = h('div', { class: 'mp-prop' }, h('div', { class: 'mp-k' }, up ? 'Je te propose de monter à' : dn ? 'Je te propose de descendre à' : 'On garde tes calories'),
+      h('div', { class: 'mp-big' }, h('b', { class: 'num' }, String(nk)), h('span', {}, up || dn ? ` kcal par jour, au lieu de ${k} (${up ? '+' : '−'}${Math.abs(nk - k)})` : ' kcal par jour, comme maintenant')),
       h('p', { class: 'mp-why' }, c.text));
     const opt = (t, s2, fn, main) => h('button', { type: 'button', class: 'mp-o' + (main ? ' main' : ''), onclick: fn }, h('b', {}, t), s2 ? h('small', {}, s2) : '');
-    if (c.prop && (up || dn)) box.append(opt(up ? 'Monter mes calories' : 'Baisser mes calories', `${k} → ${nk} kcal`, () => applyKcal(nk, c.prop.patch, c.title), true));
+    if (c.prop && (up || dn)) box.append(opt(up ? `Monter à ${nk} kcal` : `Descendre à ${nk} kcal`, `${k} → ${nk} kcal`, () => applyKcal(nk, c.prop.patch, c.title), true));
     else if (c.prop && c.prop.patch && Object.keys(c.prop.patch).length) box.append(opt('Valider', c.title, () => applyKcal(nk, c.prop.patch, c.title), true));
     if (c.isMaint) box.append(opt('C’est ma maintenance', `Je reste à ${k} kcal`, () => applyKcal(k, { phase: 'maint', maint: k }, 'maintenance trouvée')));
-    box.append(opt('Ne rien changer', `Je garde mes ${k} kcal`, () => applyKcal(k, {}, 'gardé')));
+    box.append(opt(up || dn ? 'Ne rien changer' : 'D’accord, on garde', `Je garde mes ${k} kcal`, () => applyKcal(k, {}, 'gardé'), !(up || dn) && !(c.prop && c.prop.patch && Object.keys(c.prop.patch).length)));
     box.append(h('div', { class: 'mp-man' }, h('button', { type: 'button', class: 'lnk', onclick: () => applyKcal(k - PALIER, {}, 'à la main') }, `−${PALIER} kcal`),
       h('span', { class: 'muted' }, 'à la main'), h('button', { type: 'button', class: 'lnk', onclick: () => applyKcal(k + PALIER, {}, 'à la main') }, `+${PALIER} kcal`)));
     w.append(box);
