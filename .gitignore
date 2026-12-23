@@ -11,3 +11,6 @@ video/
 
 # Conversations du coach IA (dossier de travail de Claude Code)
 /coach/
+
+# Proxy/VPN local pour le coach IA
+proxy.local
