@@ -196,6 +196,7 @@ COACH_DIR = os.path.join(BASE, "coach")          # dossier de travail de Claude 
 COACH_READ = ["mcp__fittrack__fittrack_bilan", "mcp__fittrack__fittrack_repas", "mcp__fittrack__fittrack_seances", "mcp__fittrack__fittrack_aliments"]
 COACH_WRITE = ["mcp__fittrack__fittrack_ajouter_aliments", "mcp__fittrack__fittrack_supprimer_aliment"]
 HTTP_PORT = 8765
+COACH_PROXY = ""   # proxy/VPN pour joindre Claude (option --proxy, FITTRACK_PROXY, ou fichier proxy.local)
 
 
 def coach_prompt():
@@ -236,13 +237,22 @@ def api_coach(body):
                "--allowedTools", *COACH_READ, "--disallowedTools", *COACH_WRITE, "--system-prompt", coach_prompt()]
         if sid:
             cmd += ["--resume", sid]
-        r = subprocess.run(cmd, input=msg, capture_output=True, text=True, timeout=240, cwd=COACH_DIR)
+        env = os.environ.copy()
+        px = COACH_PROXY or env.get("HTTPS_PROXY") or env.get("https_proxy") or ""
+        if px:   # Claude passe par ton proxy/VPN ; le connecteur FitTrack, lui, reste en direct sur le PC
+            for k in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
+                env[k] = px
+            env["NO_PROXY"] = env["no_proxy"] = "localhost,127.0.0.1,::1"
+        r = subprocess.run(cmd, input=msg, capture_output=True, text=True, timeout=240, cwd=COACH_DIR, env=env)
         try:
             out = json.loads(r.stdout or "{}")
         except json.JSONDecodeError:
             out = {}
         if r.returncode != 0 or out.get("is_error") or not out.get("result"):
             err = (out.get("result") or r.stderr or r.stdout or "").strip()[-300:]
+            if "403" in err and ("region" in err.lower() or "network" in err.lower()):
+                raise ValueError("Claude refuse ce réseau (région non prise en charge) : le serveur doit passer par ton VPN/proxy. "
+                                 "Mets son adresse dans le fichier proxy.local (ex : http://127.0.0.1:12450) puis relance ./run.sh.")
             raise ValueError("Le coach n'a pas pu répondre" + (f" : {err}" if err else "") + (" (connecte-toi d'abord : lance « claude » une fois dans un terminal)" if "login" in err.lower() or "auth" in err.lower() else ""))
         return {"text": out["result"], "session": out.get("session_id") or sid}
     except subprocess.TimeoutExpired:
@@ -554,11 +564,12 @@ def main():
     ap.add_argument("--port", type=int, default=8765, help="port HTTP local (PC uniquement)")
     ap.add_argument("--https-port", type=int, default=8766, help="port HTTPS pour le téléphone")
     ap.add_argument("--no-https", action="store_true", help="ne pas ouvrir l'accès réseau pour le téléphone")
+    ap.add_argument("--proxy", default=os.environ.get("FITTRACK_PROXY", ""), help="proxy/VPN pour le coach IA (ex : http://127.0.0.1:12450)")
     a = ap.parse_args()
     init_db()
     code = pairing_code()
-    global HTTP_PORT
-    HTTP_PORT = a.port   # le connecteur du coach parle au serveur par ce port
+    global HTTP_PORT, COACH_PROXY
+    HTTP_PORT, COACH_PROXY = a.port, a.proxy.strip()   # le connecteur du coach parle au serveur par ce port
     local = Server(("127.0.0.1", a.port), Handler)
     local.code = code
     print(f"FitTrack prêt  →  http://localhost:{a.port}   (Ctrl+C pour arrêter)")
