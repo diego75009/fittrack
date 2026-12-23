@@ -21,10 +21,11 @@ Une PWA de suivi personnel **musculation + nutrition**, en local : un PC (serveu
 | `static/exo/` | photos d'exercices (2 par exercice) |
 | `static/zxing-browser.min.js` | scan des codes-barres (ZXing, MIT), chargé à la demande |
 | `static/sw.js` | service worker : hors ligne, cache de l'app et des photos |
+| `static/coach/11-chat.js` + `/api/coach` (app.py) | **chat du coach dans l'app** (rond en bas à droite) : le PC lance `claude -p` avec l'abonnement connecté, outils de **lecture** seulement ; les ajouts d'aliments sont proposés en bloc ```fittrack``` et validés par l'utilisateur dans l'app |
 | `coach_mcp.py` + `.mcp.json` | **Coach IA pour Claude Code** : connecteur MCP (stdio, sans dépendance) qui lit et écrit par `/api/sync` du serveur, comme un appareil de plus |
 | `docs/charte-graphique.*` | charte graphique (couleurs, polices, composants) |
 
-Fichiers `static/coach/` : `01-base` (profil, calcul de dépense, données du jour, série, petits composants) · `02-reglages` (premier lancement, « Mon concept », animation de record, Mes sources) · `03-accueil` (moteur des paliers, accueil « Ma phase ») · `03-phases` (fiches des phases, Diet Break, pesées ignorées, objectifs à la main, page Ma phase) · `04-musculation` (accueil musculation, Profil) · `05-seance` (séance plein écran) · `06-bibliotheque` (fiche exercice, bibliothèque, silhouettes) · `07-programmes` (création et éditeur de séances, récap, semaine) · `08-nutrition` (journal, Open Food Facts, scan, recettes) · `09-pages` (Photos, Progression, Calories selon les pas, vibration iPhone) · `10-app` (navigation, renommage unique des exercices, sauvegarde de la séance en cours, démarrage `initApp()`).
+Fichiers `static/coach/` : `11-chat` (chat du coach IA) · `01-base` (profil, calcul de dépense, données du jour, série, petits composants) · `02-reglages` (premier lancement, « Mon concept », animation de record, Mes sources) · `03-accueil` (moteur des paliers, accueil « Ma phase ») · `03-phases` (fiches des phases, Diet Break, pesées ignorées, objectifs à la main, page Ma phase) · `04-musculation` (accueil musculation, Profil) · `05-seance` (séance plein écran) · `06-bibliotheque` (fiche exercice, bibliothèque, silhouettes) · `07-programmes` (création et éditeur de séances, récap, semaine) · `08-nutrition` (journal, Open Food Facts, scan, recettes) · `09-pages` (Photos, Progression, Calories selon les pas, vibration iPhone) · `10-app` (navigation, renommage unique des exercices, sauvegarde de la séance en cours, démarrage `initApp()`).
 
 ### Pièges connus
 

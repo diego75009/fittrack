@@ -8,3 +8,6 @@ data/
 
 # Dépôts clonés pour les images (react-body-highlighter, free-exercise-db) : seules les images utiles sont copiées dans static/
 video/
+
+# Conversations du coach IA (dossier de travail de Claude Code)
+coach/
