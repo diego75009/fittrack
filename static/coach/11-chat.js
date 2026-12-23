@@ -89,4 +89,4 @@ function openChat() {
 
 // le petit rond, posé une fois sur la page (caché pendant une séance en plein écran)
 document.body.append(h('button', { type: 'button', id: 'ch-fab', 'aria-label': 'Coach', onclick: openChat },
-  SVG('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>')));
+  h('img', { src: '/icon.svg', alt: '' })));   // le logo de FitTrack
