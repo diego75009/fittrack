@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "fittrack": {
+      "type": "stdio",
+      "command": "python3",
+      "args": ["-I", "coach_mcp.py"],
+      "env": { "FITTRACK_URL": "http://127.0.0.1:8765" }
+    }
+  }
+}
