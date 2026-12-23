@@ -231,7 +231,8 @@ def api_coach(body):
         os.makedirs(COACH_DIR, exist_ok=True)
         mcp = {"mcpServers": {"fittrack": {"type": "stdio", "command": sys.executable, "args": ["-I", os.path.join(BASE, "coach_mcp.py")],
                                            "env": {"FITTRACK_URL": f"http://127.0.0.1:{HTTP_PORT}"}}}}
-        cmd = [exe, "-p", "--output-format", "json", "--tools", "", "--strict-mcp-config", "--mcp-config", json.dumps(mcp),
+        cmd = [exe, "-p", "--output-format", "json", "--effort", "low", "--tools", "",   # réflexion faible : réponses plus rapides
+               "--strict-mcp-config", "--mcp-config", json.dumps(mcp),
                "--allowedTools", *COACH_READ, "--disallowedTools", *COACH_WRITE, "--system-prompt", coach_prompt()]
         if sid:
             cmd += ["--resume", sid]
