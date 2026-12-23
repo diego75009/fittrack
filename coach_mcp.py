@@ -278,7 +278,7 @@ def handle(msg):
     if m == "initialize":
         return {"protocolVersion": (msg.get("params") or {}).get("protocolVersion", "2025-06-18"),
                 "capabilities": {"tools": {}}, "serverInfo": {"name": "fittrack", "version": "1.0"},
-                "instructions": "Coach FitTrack. Réponds en français. Lis fittrack_bilan avant de conseiller. Règles : paliers de 200 kcal proposés, jamais appliqués à la place de l'utilisateur ; ne modifie jamais les séries enregistrées ; demande l'accord avant d'ajouter ou de retirer un aliment."}
+                "instructions": "Coach FitTrack. Réponds en français. Appuie-toi UNIQUEMENT sur la méthode et les sources de coach_methode.md (à la racine du projet) et sur les données des outils ; sinon dis que la méthode ne couvre pas la question. Lis fittrack_bilan avant de conseiller. Règles : paliers de 200 kcal proposés, jamais appliqués à la place de l'utilisateur ; ne modifie jamais les séries enregistrées ; demande l'accord avant d'ajouter ou de retirer un aliment."}
     if m == "tools/list":
         return {"tools": [{"name": n, "description": d, "inputSchema": {"type": "object", "properties": p, "required": REQ.get(n, [])},
                            "annotations": {"readOnlyHint": not w, "destructiveHint": n == "fittrack_supprimer_aliment"}} for n, d, p, _, w in TOOLS]}
