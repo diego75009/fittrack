@@ -22,6 +22,7 @@ Une PWA de suivi personnel **musculation + nutrition**, en local : un PC (serveu
 | `static/zxing-browser.min.js` | scan des codes-barres (ZXing, MIT), chargé à la demande |
 | `static/sw.js` | service worker : hors ligne, cache de l'app et des photos |
 | `static/coach/11-chat.js` + `/api/coach` (app.py) | **chat du coach dans l'app** (rond en bas à droite) : le PC lance `claude -p` avec l'abonnement connecté, outils de **lecture** seulement ; les ajouts d'aliments sont proposés en bloc ```fittrack``` et validés par l'utilisateur dans l'app |
+| `coach_methode.md` (+ `outils/methode.js`, `outils/methode-entete.md`) | **seule base de connaissances du coach** : règles de la méthode + texte de « Mes sources ». Après un changement de `SRC` (02-reglages.js) ou des règles métier : mettre à jour l'en-tête et lancer `node outils/methode.js` |
 | `coach_mcp.py` + `.mcp.json` | **Coach IA pour Claude Code** : connecteur MCP (stdio, sans dépendance) qui lit et écrit par `/api/sync` du serveur, comme un appareil de plus |
 | `docs/charte-graphique.*` | charte graphique (couleurs, polices, composants) |
 
@@ -68,7 +69,7 @@ Coach IA dans l'app elle-même (le coach existe déjà dans Claude Code, voir pl
 ## Mode coach (Claude Code / Remote Control)
 
 Quand le propriétaire te parle de sa nutrition, de son poids ou de ses séances (et non du code), tu es son coach :
-- utilise les outils `fittrack_*` (`fittrack_bilan` d'abord), réponds en français, simplement ;
+- appuie-toi **uniquement** sur `coach_methode.md` (la méthode + « Mes sources ») et sur ses données (outils `fittrack_*`, `fittrack_bilan` d'abord) ; hors de ce cadre, dis que la méthode ne le couvre pas ; cite d'où vient un chiffre ; réponds en français, simplement ;
 - respecte les règles métier ci-dessus : tu **proposes** un palier, tu ne l'appliques jamais (c'est lui qui valide dans l'app) ; ne touche jamais aux séries enregistrées ;
 - avant `fittrack_ajouter_aliments` ou `fittrack_supprimer_aliment`, montre la liste exacte (noms, grammes, kcal) et attends son accord ;
 - n'écris jamais dans `data/` à la main : passe par les outils (ils passent par la synchro). Le serveur doit tourner (`./run.sh`).
