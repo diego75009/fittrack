@@ -187,6 +187,69 @@ def api_sync(body):
     return {"cursor": top, "now": int(time.time() * 1000), "changes": out}
 
 
+# ---------------------------------------------------------------- coach IA (Claude Code sur ce PC)
+# Le chat de l'app envoie un message ; je lance Claude Code en mode non interactif (`claude -p`), avec l'abonnement
+# connecté sur ce PC, et SEULEMENT les outils de lecture de FitTrack (coach_mcp.py). Il n'écrit rien : quand il veut
+# ajouter des aliments, il propose un bloc « fittrack » que l'app affiche, et c'est l'utilisateur qui valide.
+COACH_LOCK = threading.Lock()
+COACH_DIR = os.path.join(BASE, "coach")          # dossier de travail de Claude (ses conversations y sont rattachées)
+COACH_READ = ["mcp__fittrack__fittrack_bilan", "mcp__fittrack__fittrack_repas", "mcp__fittrack__fittrack_seances", "mcp__fittrack__fittrack_aliments"]
+COACH_WRITE = ["mcp__fittrack__fittrack_ajouter_aliments", "mcp__fittrack__fittrack_supprimer_aliment"]
+HTTP_PORT = 8765
+
+
+def coach_prompt():
+    t = time.strftime("%Y-%m-%d (%A)")
+    return f"""Tu es le coach de FitTrack, l'app de musculation et de nutrition de l'utilisateur. Nous sommes le {t}.
+Réponds en français, court et clair (c'est un chat sur téléphone) : quelques phrases, des listes courtes, pas de tableaux larges.
+Lis ses données avec les outils fittrack_* avant de répondre sur ses chiffres ; n'invente jamais une valeur.
+Sa méthode : paliers de 200 kcal décidés par la tendance (moyenne des 7 derniers jours contre les 7 d'avant), 7 jours d'attente
+après un changement de palier (28 en prise de masse). Tu PROPOSES, tu n'appliques jamais : c'est lui qui valide un palier dans l'app.
+Ligne d'un jour J = poids du matin de J + pas de la veille (tapés le matin de J) + calories mangées le jour J.
+Sans repas noté, l'app compte que l'objectif est respecté.
+Tu ne peux rien enregistrer toi-même. Pour lui proposer d'ajouter des aliments à un repas, termine ta réponse par un bloc exactement :
+```fittrack
+{{"action": "ajouter_aliments", "date": "AAAA-MM-JJ", "repas": "pdj|dej|din", "aliments": [{{"cle": "clé de fittrack_aliments si l'aliment y est", "grammes": 150, "nom": "Nom", "kcal": 0, "proteines": 0, "glucides": 0, "lipides": 0}}]}}
+```
+(avec « cle » + « grammes » ou « portions » pour un de ses aliments ; sinon « nom », « grammes » et les valeurs pour la quantité donnée). L'app affichera un bouton pour qu'il valide.
+Tu n'es pas médecin : en cas de douleur, de malaise ou de trouble alimentaire, conseille de voir un professionnel."""
+
+
+def api_coach(body):
+    msg = str(body.get("message") or "").strip()
+    if not msg or len(msg) > 4000:
+        raise ValueError("Message vide ou trop long")
+    sid = str(body.get("session") or "")
+    if sid and not re.fullmatch(r"[0-9a-f-]{36}", sid):
+        sid = ""
+    exe = shutil.which("claude")
+    if not exe:
+        raise ValueError("Claude Code n'est pas installé sur ce PC")
+    if not COACH_LOCK.acquire(timeout=5):
+        raise ValueError("Le coach répond déjà à un autre message, réessaie dans un instant")
+    try:
+        os.makedirs(COACH_DIR, exist_ok=True)
+        mcp = {"mcpServers": {"fittrack": {"type": "stdio", "command": sys.executable, "args": ["-I", os.path.join(BASE, "coach_mcp.py")],
+                                           "env": {"FITTRACK_URL": f"http://127.0.0.1:{HTTP_PORT}"}}}}
+        cmd = [exe, "-p", "--output-format", "json", "--tools", "", "--strict-mcp-config", "--mcp-config", json.dumps(mcp),
+               "--allowedTools", *COACH_READ, "--disallowedTools", *COACH_WRITE, "--system-prompt", coach_prompt()]
+        if sid:
+            cmd += ["--resume", sid]
+        r = subprocess.run(cmd, input=msg, capture_output=True, text=True, timeout=240, cwd=COACH_DIR)
+        try:
+            out = json.loads(r.stdout or "{}")
+        except json.JSONDecodeError:
+            out = {}
+        if r.returncode != 0 or out.get("is_error") or not out.get("result"):
+            err = (out.get("result") or r.stderr or r.stdout or "").strip()[-300:]
+            raise ValueError("Le coach n'a pas pu répondre" + (f" : {err}" if err else "") + (" (connecte-toi d'abord : lance « claude » une fois dans un terminal)" if "login" in err.lower() or "auth" in err.lower() else ""))
+        return {"text": out["result"], "session": out.get("session_id") or sid}
+    except subprocess.TimeoutExpired:
+        raise ValueError("Le coach a mis trop de temps à répondre")
+    finally:
+        COACH_LOCK.release()
+
+
 # ---------------------------------------------------------------- images
 def sniff_image(data):
     if data[:3] == b"\xff\xd8\xff":
@@ -448,6 +511,8 @@ class Handler(BaseHTTPRequestHandler):
                                            "ips": lan_ips(), "hosts": host_names(), "ca": self.server.has_ca})
                 if not self.authorized(qs):
                     return self.err(401, "Code d'appairage requis")
+                if path == "/api/coach" and method == "POST":
+                    return self.send_json(api_coach(json.loads(self.read_body(MAX_JSON).decode("utf-8"))))
                 if path == "/api/sync" and method == "POST":
                     try:
                         body = json.loads(self.read_body(MAX_JSON).decode("utf-8"))
@@ -491,6 +556,8 @@ def main():
     a = ap.parse_args()
     init_db()
     code = pairing_code()
+    global HTTP_PORT
+    HTTP_PORT = a.port   # le connecteur du coach parle au serveur par ce port
     local = Server(("127.0.0.1", a.port), Handler)
     local.code = code
     print(f"FitTrack prêt  →  http://localhost:{a.port}   (Ctrl+C pour arrêter)")

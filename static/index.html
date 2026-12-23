@@ -773,6 +773,28 @@ button.streak{background:none;padding:0;color:#777}
 .st-rir{min-width:0;height:40px;padding:0;border-radius:10px;background:#222;color:var(--muted);font-family:var(--wide);font-size:14px}
 .st-rir.r0{background:#f0582a;color:#111}.st-rir.r1{background:#f0973a;color:#111}.st-rir.r2{background:var(--gold);color:#111}.st-rir.rw{background:#3a3a3a;color:var(--ink);font-size:11px}
 .fo-clock{color:var(--muted);font-size:14px;margin-top:2px}
+/* coach IA (11-chat.js) */
+#ch-fab{position:fixed;right:16px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:30;width:56px;height:56px;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--teal);color:#06201e;box-shadow:0 6px 20px rgba(0,0,0,.5),0 0 18px color-mix(in srgb,var(--teal) 40%,transparent)}
+#ch-fab svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+body.focus #ch-fab,body.lock #ch-fab{display:none}
+.ch{padding-bottom:0}.ch-bar{position:sticky;top:0;z-index:2;background:#0d0d0d;margin:0 -20px;padding:8px 20px}
+.ch-list{flex:1;display:flex;flex-direction:column;gap:10px;padding:8px 0 16px}
+.ch-m{max-width:86%;padding:10px 14px;border-radius:18px;font-size:15.5px;line-height:1.4}
+.ch-m p{margin:0}.ch-m p+p{margin-top:6px}.ch-m ul{margin:4px 0;padding-left:18px}.ch-m .ch-gap{display:block;height:6px}
+.ch-m.me{align-self:flex-end;background:var(--cream);color:#111;border-bottom-right-radius:6px}
+.ch-m.coach{align-self:flex-start;background:#1f1f1f;color:var(--ink);border-bottom-left-radius:6px}.ch-m.err{color:var(--orange)}
+.ch-m.typing{display:flex;gap:5px;padding:14px 16px}.ch-m.typing span{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:ch-dot 1s infinite}
+.ch-m.typing span:nth-child(2){animation-delay:.15s}.ch-m.typing span:nth-child(3){animation-delay:.3s}
+@keyframes ch-dot{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.ch-hi{margin:30px 0;text-align:center;color:var(--muted)}.ch-hi b{display:block;font-family:var(--wide);font-size:22px;color:var(--ink);text-transform:uppercase;margin-bottom:8px}
+.ch-sug{display:flex;flex-direction:column;gap:8px;margin-top:18px}.ch-sug button{padding:12px 14px;border-radius:14px;background:#1a1a1a;border:1px solid #2c2c2c;color:var(--ink);font-size:15px;text-transform:none}
+.ch-in{position:sticky;bottom:0;display:flex;align-items:flex-end;gap:8px;margin:0 -20px;padding:10px 20px calc(10px + env(safe-area-inset-bottom));background:#0d0d0d;border-top:1px solid #222}
+.ch-in textarea{flex:1;resize:none;font:inherit;font-size:16px;line-height:1.35;padding:11px 14px;border-radius:20px;background:#1f1f1f;border:1px solid #2c2c2c;color:var(--ink);max-height:120px}
+.ch-send{flex:none;width:44px;height:44px;border-radius:50%;padding:0;display:grid;place-items:center;background:var(--teal);color:#06201e}.ch-send svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.ch-act{margin-top:10px;padding:10px 12px;border-radius:14px;background:#111;border:1px solid #333}
+.ch-act-t{font-family:var(--wide);font-size:12px;text-transform:uppercase;color:var(--teal);margin-bottom:6px}
+.ch-act-r{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px}.ch-act-r small{color:var(--muted)}.ch-act-r.tot{border-top:1px solid #2a2a2a;margin-top:4px;padding-top:6px;color:var(--muted)}
+.ch-act .cta{margin-top:10px;padding:12px}.ch-act-ok{margin:8px 0 0;color:var(--green);font-size:14px}
 /* fiche d'un aliment (08-nutrition.js : foodPage) */
 .fd-t{font-family:var(--wide);font-size:32px;line-height:1.1;margin:6px 0 8px;text-transform:none}
 .fd-s{color:var(--muted);font-size:15px;margin:0 0 18px}.fd-s b{font-family:var(--wide);text-transform:uppercase;color:#a7a39b;font-weight:400}
@@ -1924,5 +1946,6 @@ function viewSync() {
 <script src="/coach/08-nutrition.js"></script>
 <script src="/coach/09-pages.js"></script>
 <script src="/coach/10-app.js"></script>
+<script src="/coach/11-chat.js"></script>
 </body>
 </html>
