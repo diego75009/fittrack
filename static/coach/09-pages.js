@@ -151,14 +151,13 @@ function exProgress(n) {
 /* ====== Calories selon les pas ====== */
 function viewSteps2() {
   const d = today(), p = coach(), np = nutriProfile(), base = num(p.kcal) || num(np.base), ref = num(p.steps) || num(np.refSteps) || 15000;
-  const x = dayData(d), steps = x.steps ?? ref, bonus = Math.round((steps - ref) * kcalPerStep()), per1000 = Math.round(kcalPerStep() * 1000), w = h('div', { class: 'stp' });
+  const x = dayData(d), steps = x.steps ?? ref, bonus = 0, per1000 = Math.round(kcalPerStep() * 1000), w = h('div', { class: 'stp' });
   const setSteps = v => setDay(d, { steps: Math.max(0, Math.min(200000, Math.round(v))) }).then(render);
   w.append(h('div', { class: 'pg-bar' }, circBtn('back', () => { location.hash = 'profil'; }, 'Retour'), h('div', { class: 'f-title' }, 'Calories selon les pas'), circBtn('info', openSources, 'Mes sources')));
   if (!base) { w.append(emptyState(IC.bars, 'Pas d’objectif', 'Fais tes réglages pour que je calcule tes calories du jour.'), cta('Faire mes réglages', () => nutritionFlow(render, 0))); return w; }
   w.append(h('section', { class: 'stp-hero' }, h('div', { class: 'mp-k' }, 'Ton objectif aujourd’hui'),
     h('div', { class: 'mp-big' }, h('b', { class: 'num teal' }, String(base + bonus)), h('span', {}, ' kcal')),
-    h('p', { class: 'mp-why' }, steps === ref ? `Ta base : ${base} kcal, pile à ton cap de ${ref} pas.`
-      : [`${base} kcal de base à ${ref} pas, `, h('b', { class: bonus > 0 ? 'g' : 'o' }, `${bonus >= 0 ? '+' : '−'}${Math.abs(bonus)} kcal`), ` pour tes ${Math.abs(steps - ref)} pas ${steps > ref ? 'en plus' : 'en moins'}.`])));
+    h('p', { class: 'mp-why' }, `Ton palier : ${base} kcal, le même quel que soit ton nombre de pas.`)));
   w.append(h('div', { class: 'fo-k' }, 'Mes pas aujourd’hui'),
     h('div', { class: 'stp-row' }, h('button', { type: 'button', class: 'stp-b', onclick: () => setSteps(steps - 1000), 'aria-label': 'Moins 1000 pas' }, '−'),
       h('button', { type: 'button', class: 'stp-v', onclick: () => sheet('Pas aujourd’hui', steps, 'pas', v => v !== null && setSteps(v), { min: 0, max: 200000 }) }, h('b', { class: 'num gold' }, String(steps)), h('small', {}, `sur ${ref}`)),
@@ -167,8 +166,8 @@ function viewSteps2() {
     x.steps == null ? h('p', { class: 'note' }, `Pas encore noté : je compte ton cap de ${ref} pas.`) : '');
   w.append(h('div', { class: 'fo-k' }, 'Comment je calcule'),
     h('div', { class: 'cbox' }, h('div', { class: 'cb-r' }, h('span', {}, 'Ta base'), h('b', {}, `${base} kcal`)), h('div', { class: 'cb-r' }, h('span', {}, 'Ton cap de pas'), h('b', {}, `${ref} pas`)),
-      h('div', { class: 'cb-r' }, h('span', {}, 'Par tranche de 1000 pas'), h('b', {}, `${per1000} kcal`)), h('div', { class: 'cb-r' }, h('span', {}, 'Ta dernière pesée'), h('b', {}, lastKg() ? `${fmt(lastKg(), 2)} kg` : '–')),
-      h('p', { class: 'cb-f' }, 'Ta base ne change que si tu la changes (ou si tu valides un palier). Les pas en plus ou en moins ajoutent 0,5 kcal par kg et par km, avec ta dernière pesée.')),
+      h('div', { class: 'cb-r' }, h('span', {}, 'Dépense des pas au-delà du cap'), h('b', {}, `≈ ${per1000} kcal / 1000 pas`)),
+      h('p', { class: 'cb-f' }, 'Ton objectif ne change que si tu changes ta base ou valides un palier. Les pas en plus ne te donnent pas de calories en plus : ils creusent ton déficit et comptent pour ta série.')),
     cta('Changer ma base ou mon cap de pas', () => nutritionFlow(render, 4), 'ghost'));
   return w;
 }

@@ -101,8 +101,7 @@ function streakInfo() {
   return { n, done, left, text: done ? `Objectif de pas atteint : ta série passe à ${n} jour${n > 1 ? 's' : ''}.`
     : n ? `Encore ${left} pas : ta série de ${n} jour${n > 1 ? 's' : ''} tient jusqu’à minuit.` : `Encore ${left} pas pour démarrer ta série.` };
 }
-const kcalGoal = d => { const p = nutriProfile(), base = num(p.base); if (!base) return null;
-  const st = dayData(d).steps, ref = num(p.refSteps) || 15000; return Math.round(base + ((st ?? ref) - ref) * kcalPerStep()); };
+const kcalGoal = d => { const base = num(nutriProfile().base); return base ? Math.round(base) : null; };   // objectif fixe, sans bonus de pas
 
 /* ---------------- petits éléments ---------------- */
 const SVG = (inner, cls) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls); s.innerHTML = inner; return s; };

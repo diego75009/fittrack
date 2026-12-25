@@ -19,5 +19,5 @@
 ## Le jour et les calories
 - Ligne d'un jour J = poids du matin de J + pas de la veille (tapés le matin de J) + calories mangées le jour J.
 - Sans repas noté, l'app compte que l'objectif est respecté.
-- Objectif du jour = palier + bonus de pas (pas au-dessus ou au-dessous du cap). Un écart ne se rattrape pas les jours suivants.
+- Objectif du jour = le palier, fixe : pas de bonus de pas (les pas en plus creusent le déficit). Un écart ne se rattrape pas les jours suivants.
 - Série (flamme) : un jour compte si l'objectif de pas est atteint.

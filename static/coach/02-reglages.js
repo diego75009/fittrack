@@ -125,7 +125,7 @@ function nutritionConcept(onDone) {
         rows: [['Un palier', '200 kcal'], ['Soit', '50 g de glucides'], ['Descente', '0.5 – 1 %/sem.'], ['Prise de masse', '+200 kcal']],
         footBig: true, foot: ['Je ne change ton palier que quand ', h('b', {}, 'ton poids me le dit'), ' : il stagne en descente, il ne monte pas en recherche de maintenance.'] },
       { label: 'La régularité', head: [h('b', {}, 'Chaque jour'), ', le même objectif :'],
-        rows: [['Ton objectif', 'ton palier'], ['Plus de pas', 'un bonus'], ['Un écart', 'ne se rattrape pas'], ['Le lendemain', 'on reprend']],
+        rows: [['Ton objectif', 'ton palier'], ['Plus de pas', 'pas de bonus'], ['Un écart', 'ne se rattrape pas'], ['Le lendemain', 'on reprend']],
         footBig: true, foot: ['Un écart ', h('b', {}, 'ne se compense pas'), ' : le lendemain, tu reprends ton objectif normal.'] }],
     onDone });
 }
@@ -235,8 +235,8 @@ const SRC = [
   ['La méthode des paliers', [
     ['Ta maintenance optimisée', ' est le plus haut apport calorique avec lequel ton poids reste stable. Je la cherche en montant par paliers de 200 kcal (50 g de glucides) tant que ton poids ne monte pas.'],
     [['La descente', ' part de ta maintenance − 200 kcal et ne descend d’un palier que quand ton poids stagne, pour rester autour de 0,5 à 1 % du poids par semaine. '], ['La remontée', ' après une descente se fait par paliers de +200 kcal. '], ['La prise de masse', ' se fait à ta maintenance + 200 kcal, sur 4 à 8 mois, avec un point tous les 28 jours. '], ['Le Reset', ' (une descente puis une remontée sur 4 à 6 semaines) et '], ['la pause', ' (diet break) répondent à la fatigue d’un déficit.']],
-    'Ton objectif du jour est ton palier, plus un bonus selon tes pas : un écart ne se rattrape pas les jours suivants, tu reprends simplement ton objectif.',
-    'Le pas de 200 kcal, ces durées et le bonus de pas sont des choix de ma méthode ; les publications ci-dessous en fondent le principe.'], [
+    'Ton objectif du jour est ton palier, fixe : les pas ne donnent pas de calories en plus, et un écart ne se rattrape pas les jours suivants, tu reprends simplement ton objectif.',
+    'Le pas de 200 kcal, ces durées et l’objectif fixe sont des choix de ma méthode ; les publications ci-dessous en fondent le principe.'], [
     ['Helms ER et al. 2014 (0,5 à 1 % du poids par semaine pour garder le muscle).', 'doi:10.1186/1550-2783-11-20'],
     ['Trexler ET, Smith-Ryan AE, Norton LE. Metabolic adaptation to weight loss: implications for the athlete. J Int Soc Sports Nutr, 2014.', 'doi:10.1186/1550-2783-11-7'],
     ['Byrne NM et al. Intermittent energy restriction improves weight loss efficiency in obese men: the MATADOR study. Int J Obes, 2018.', 'doi:10.1038/ijo.2017.206'],
