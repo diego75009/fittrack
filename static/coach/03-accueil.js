@@ -16,13 +16,11 @@ const PALIER = 200;
 const lipidGpk = p => { const m = num(p.maint), k = num(p.kcal);
   if (p.phase !== 'cut' || !m || !k || k >= m) return 1;
   return clamp(1 - 0.2 * (m - k) / 600, 0.8, 1); };              // le déficit se creuse → lipides vers 0,8 g/kg
-// Objectif du jour sans régulation : ta base (au cap de pas) + les pas en plus ou en moins
+// Objectif du jour : ton palier, fixe (ni bonus de pas, ni rattrapage des écarts)
 function baseTarget(d) {
   const p = coach(), k = num(p.kcal) || kcalOf(p); if (!k || paused(d)) return null;
-  const ref = num(p.steps) || 15000, st = dayData(d).steps;
-  return Math.round(k + ((st ?? ref) - ref) * kcalPerStep());
+  return Math.round(k);
 }
-// Objectif du jour : palier + bonus de pas, sans rattrapage des écarts des autres jours
 const dayTarget = d => baseTarget(d);
 // Tendance : moyenne des 7 derniers jours contre celle d'il y a `span` jours (au moins 3 pesées de chaque côté)
 function trend(end, span = 7) {
