@@ -50,7 +50,7 @@ Fichiers `static/coach/` : `11-chat` (chat du coach IA) · `01-base` (profil, ca
   - Prise de masse : +200 / rien / rien, point tous les 28 jours, 4 à 8 mois
   - Maintenance : +200 / rien / −200
 - **Diet Break** = tout en pause, sans fin fixée — ou **prévu à l'avance avec des dates** (`pause.from` → `pause.to`, reprise automatique le lendemain de `to` par `endPlannedPause()`) : pas d'objectif, de régulation ni de proposition. Utiliser `pauseOn(d)` / `paused(d)`, pas `p.pause && !p.pause.until`. **Pesées ignorées** : hors de la tendance jusqu'à reprise.
-- **Calories** : sans repas noté, l'app compte que l'objectif est respecté. Objectif du jour = base + bonus de pas (dernière pesée) + rattrapage des écarts de la semaine (¼ de journée max par jour).
+- **Calories** : sans repas noté, l'app compte que l'objectif est respecté. Objectif du jour = base + bonus de pas (dernière pesée), **sans rattrapage des écarts** des autres jours (retiré à la demande du propriétaire).
 - **Série (flamme)** : un jour compte si l'objectif de pas est atteint ; elle tient jusqu'à minuit.
 - **Comparaison hebdo du poids** (« cette semaine vs semaine dernière », semaine lundi → aujourd'hui même partielle) : ne pas la modifier.
 - **Poids** : afficher tel que saisi (jusqu'à 2 décimales), jamais arrondi à 1 décimale.
