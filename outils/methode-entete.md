@@ -14,10 +14,10 @@
 - Régime inversé : +200 / +200 / rien, sauf près de la maintenance : +200 pour vérifier, puis « c'est ma maintenance ».
 - Prise de masse : +200 / rien / rien, point tous les 28 jours, sur 4 à 8 mois.
 - Maintenance : +200 / rien / −200.
-- Diet Break : tout en pause (pas d'objectif, de régulation ni de proposition), sans fin fixée ou à des dates prévues. Pesées ignorées : hors de la tendance jusqu'à reprise.
+- Diet Break : tout en pause (pas d'objectif ni de proposition), sans fin fixée ou à des dates prévues. Pesées ignorées : hors de la tendance jusqu'à reprise.
 
 ## Le jour et les calories
 - Ligne d'un jour J = poids du matin de J + pas de la veille (tapés le matin de J) + calories mangées le jour J.
 - Sans repas noté, l'app compte que l'objectif est respecté.
-- Objectif du jour = palier + bonus de pas (pas au-dessus ou au-dessous du cap) + rattrapage des écarts de la semaine (un quart de journée au plus par jour).
+- Objectif du jour = palier + bonus de pas (pas au-dessus ou au-dessous du cap). Un écart ne se rattrape pas les jours suivants.
 - Série (flamme) : un jour compte si l'objectif de pas est atteint.

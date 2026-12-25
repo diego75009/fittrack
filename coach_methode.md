@@ -14,12 +14,12 @@
 - Régime inversé : +200 / +200 / rien, sauf près de la maintenance : +200 pour vérifier, puis « c'est ma maintenance ».
 - Prise de masse : +200 / rien / rien, point tous les 28 jours, sur 4 à 8 mois.
 - Maintenance : +200 / rien / −200.
-- Diet Break : tout en pause (pas d'objectif, de régulation ni de proposition), sans fin fixée ou à des dates prévues. Pesées ignorées : hors de la tendance jusqu'à reprise.
+- Diet Break : tout en pause (pas d'objectif ni de proposition), sans fin fixée ou à des dates prévues. Pesées ignorées : hors de la tendance jusqu'à reprise.
 
 ## Le jour et les calories
 - Ligne d'un jour J = poids du matin de J + pas de la veille (tapés le matin de J) + calories mangées le jour J.
 - Sans repas noté, l'app compte que l'objectif est respecté.
-- Objectif du jour = palier + bonus de pas (pas au-dessus ou au-dessous du cap) + rattrapage des écarts de la semaine (un quart de journée au plus par jour).
+- Objectif du jour = palier + bonus de pas (pas au-dessus ou au-dessous du cap). Un écart ne se rattrape pas les jours suivants.
 - Série (flamme) : un jour compte si l'objectif de pas est atteint.
 
 # Mes sources (texte de l'app)
@@ -103,9 +103,9 @@ Sources :
 
 **La descente** part de ta maintenance − 200 kcal et ne descend d’un palier que quand ton poids stagne, pour rester autour de 0,5 à 1 % du poids par semaine. **La remontée** après une descente se fait par paliers de +200 kcal. **La prise de masse** se fait à ta maintenance + 200 kcal, sur 4 à 8 mois, avec un point tous les 28 jours. **Le Reset** (une descente puis une remontée sur 4 à 6 semaines) et **la pause** (diet break) répondent à la fatigue d’un déficit.
 
-Je lis tes calories en total et en moyenne sur la semaine : un écart se régule sur les jours suivants, d’un quart à une demi-journée au plus par jour.
+Ton objectif du jour est ton palier, plus un bonus selon tes pas : un écart ne se rattrape pas les jours suivants, tu reprends simplement ton objectif.
 
-Le pas de 200 kcal, ces durées et la régulation sont des choix de ma méthode ; les publications ci-dessous en fondent le principe.
+Le pas de 200 kcal, ces durées et le bonus de pas sont des choix de ma méthode ; les publications ci-dessous en fondent le principe.
 
 Sources :
 - Helms ER et al. 2014 (0,5 à 1 % du poids par semaine pour garder le muscle). (doi:10.1186/1550-2783-11-20)

@@ -22,16 +22,8 @@ function baseTarget(d) {
   const ref = num(p.steps) || 15000, st = dayData(d).steps;
   return Math.round(k + ((st ?? ref) - ref) * kcalPerStep());
 }
-// Régulation sur la semaine (lundi → dimanche) : l'écart se rattrape sur les jours qui restent, ¼ de journée au plus par jour
-function regulation(d) {
-  const dow = (new Date(d + 'T00:00:00').getDay() + 6) % 7, mon = addDays(d, -dow);
-  let ecart = 0, n = 0;
-  for (let i = 0; i < dow; i++) { const x = addDays(mon, i), k = dayData(x).kcal, t = baseTarget(x); if (k !== null && t) { ecart += k - t; n++; } }
-  const t = baseTarget(d); if (!t || !n) return { adj: 0, ecart, t };
-  const left = 7 - dow, cap = 0.25 * t;
-  return { adj: Math.round(clamp(-ecart / left, -cap, cap) / 10) * 10, ecart: Math.round(ecart), t };
-}
-const dayTarget = d => { const r = regulation(d); return r.t ? r.t + r.adj : null; };
+// Objectif du jour : palier + bonus de pas, sans rattrapage des écarts des autres jours
+const dayTarget = d => baseTarget(d);
 // Tendance : moyenne des 7 derniers jours contre celle d'il y a `span` jours (au moins 3 pesées de chaque côté)
 function trend(end, span = 7) {
   const win = e => S.weights.filter(r => r.date > addDays(e, -7) && r.date <= e && !ignoredW(r.date)).map(r => r.kg);
