@@ -11,6 +11,7 @@ Outils :
   fittrack_aliments         mes aliments déjà utilisés (valeurs pour 100 g ou par portion)
   fittrack_ajouter_aliments ajouter des aliments à un repas (aujourd'hui, avant, ou jusqu'à 14 jours après)
   fittrack_supprimer_aliment retirer un aliment d'un jour
+  fittrack_creer_aliment    créer un aliment dans « Mes aliments » (valeurs pour 100 g ou pour 1 portion), réutilisable ensuite
 
 Adresse du serveur : FITTRACK_URL (par défaut http://127.0.0.1:8765).
 """
@@ -20,6 +21,7 @@ import os
 import secrets
 import sys
 import time
+import uuid
 import urllib.error
 import urllib.request
 
@@ -239,6 +241,35 @@ def t_ajouter(a):
             "note": "Enregistré sur le PC : le téléphone le verra à sa prochaine synchro."}
 
 
+def t_creer(a):
+    """Comme « Mon aliment » dans l'app (createFood, 08-nutrition.js) : clé « my: », rangé dans foodlib."""
+    name = str(a.get("nom") or "").strip()[:80]
+    if not name:
+        raise ValueError("Donne un « nom » à l'aliment")
+    base = a.get("base") or "100g"
+    if base not in ("100g", "portion"):
+        raise ValueError("base : 100g ou portion")
+    P, C, L = (num(a.get(k)) for k in ("proteines", "glucides", "lipides"))
+    kcal = num(a.get("kcal"))
+    if kcal is None and (P or C or L):
+        kcal = 4 * (P or 0) + 4 * (C or 0) + 9 * (L or 0)
+    if kcal is None or not 0 <= kcal <= (900 if base == "100g" else 5000):
+        raise ValueError("Indique les « kcal » " + ("pour 100 g (0 à 900)" if base == "100g" else "pour 1 portion (0 à 5000)"))
+    db = load()
+    for (k, key), v in db.items():
+        it = v.get("item") or {}
+        if k == "settings" and key.startswith("foodlib:") and it.get("name", "").strip().lower() == name.lower():
+            raise ValueError(f"« {it.get('name')} » existe déjà dans mes aliments (clé {it.get('key')})")
+    vals = {"kcal": r1(kcal), "P": P or 0, "C": C or 0, "L": L or 0, "F": num(a.get("fibres")), "salt": num(a.get("sel")),
+            "sugar": num(a.get("sucres")), "sat": None, "sodium": None, "calcium": None, "iron": None, "vitc": None,
+            "potassium": None, "magnesium": None}
+    item = {"key": "my:" + str(uuid.uuid4()), "name": name, "brand": str(a.get("marque") or "").strip()[:40], "img": "", "mine": True,
+            **({"serving": num(a.get("portion_g")) or None, "per100": vals} if base == "100g" else {"per": vals})}
+    push("settings", "foodlib:" + item["key"], {"item": item, "n": 0, "last": int(time.time() * 1000), "fav": False, "hours": {}})
+    return {"cree": {"cle": item["key"], "nom": name, ("pour_100g" if base == "100g" else "par_portion"): {k: vals[k] for k in ("kcal", "P", "C", "L")}},
+            "note": "Rangé dans « Mes aliments » : le téléphone le verra à sa prochaine synchro. Pour le noter dans un repas, passe sa « cle » à fittrack_ajouter_aliments."}
+
+
 def t_supprimer(a):
     d = check_date(a.get("date") or today())
     db = load()
@@ -269,8 +300,13 @@ TOOLS = [
           "fibres": {"type": "number"}, "sucres": {"type": "number"}, "sel": {"type": "number"}}}}}, t_ajouter, True),
     ("fittrack_supprimer_aliment", "Retirer un aliment noté (son id vient de fittrack_repas). Demande l'accord de l'utilisateur avant.",
      {"date": S, "id": S}, t_supprimer, True),
+    ("fittrack_creer_aliment", "Créer un aliment dans « Mes aliments » pour le retrouver ensuite (comme « Mon aliment » dans l'app). Valeurs pour 100 g, ou pour 1 portion avec base=portion. Demande l'accord de l'utilisateur sur les valeurs avant.",
+     {"nom": S, "marque": S, "base": {"type": "string", "enum": ["100g", "portion"], "description": "valeurs pour 100 g (par défaut) ou pour 1 portion"},
+      "kcal": {"type": "number"}, "proteines": {"type": "number"}, "glucides": {"type": "number"}, "lipides": {"type": "number"},
+      "fibres": {"type": "number"}, "sucres": {"type": "number"}, "sel": {"type": "number"},
+      "portion_g": {"type": "number", "description": "poids d'une portion en grammes (facultatif, avec base=100g)"}}, t_creer, True),
 ]
-REQ = {"fittrack_ajouter_aliments": ["repas", "aliments"], "fittrack_supprimer_aliment": ["date", "id"]}
+REQ = {"fittrack_ajouter_aliments": ["repas", "aliments"], "fittrack_supprimer_aliment": ["date", "id"], "fittrack_creer_aliment": ["nom"]}
 
 
 def handle(msg):
@@ -278,7 +314,7 @@ def handle(msg):
     if m == "initialize":
         return {"protocolVersion": (msg.get("params") or {}).get("protocolVersion", "2025-06-18"),
                 "capabilities": {"tools": {}}, "serverInfo": {"name": "fittrack", "version": "1.0"},
-                "instructions": "Coach FitTrack. Réponds en français. Appuie-toi UNIQUEMENT sur la méthode et les sources de coach_methode.md (à la racine du projet) et sur les données des outils ; sinon dis que la méthode ne couvre pas la question. Lis fittrack_bilan avant de conseiller. Règles : paliers de 200 kcal proposés, jamais appliqués à la place de l'utilisateur ; ne modifie jamais les séries enregistrées ; demande l'accord avant d'ajouter ou de retirer un aliment."}
+                "instructions": "Coach FitTrack. Réponds en français. Appuie-toi UNIQUEMENT sur la méthode et les sources de coach_methode.md (à la racine du projet) et sur les données des outils ; sinon dis que la méthode ne couvre pas la question. Lis fittrack_bilan avant de conseiller. Règles : paliers de 200 kcal proposés, jamais appliqués à la place de l'utilisateur ; ne modifie jamais les séries enregistrées ; demande l'accord avant d'ajouter, de créer ou de retirer un aliment."}
     if m == "tools/list":
         return {"tools": [{"name": n, "description": d, "inputSchema": {"type": "object", "properties": p, "required": REQ.get(n, [])},
                            "annotations": {"readOnlyHint": not w, "destructiveHint": n == "fittrack_supprimer_aliment"}} for n, d, p, _, w in TOOLS]}
