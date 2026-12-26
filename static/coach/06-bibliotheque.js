@@ -56,6 +56,10 @@ const LIBX = Object.entries(LIB).flatMap(([m, s]) => s.split('|').map(x => ({ na
 const myExos = () => live('settings').filter(d => d.key.startsWith('myex:')).map(d => ({ name: d.key.slice(5), muscle: d.data.muscle, type: d.data.type || 'i', mine: true }));
 const allExos = () => [...LIBX, ...myExos()];
 const exoInfo = n => allExos().find(e => e.name === n);
+// fourchettes de reps par type : polyarticulaire 8–12 (+2,5 kg), isolation 8–15 (+1 kg)
+const REP_TYPES = { p: { rep_min: 8, rep_max: 12, increment: 2.5 }, i: { rep_min: 8, rep_max: 15, increment: 1 } };
+const exoType = (n, t) => t || (exoInfo(n) || {}).type || (((D.exercises.get(n) || {}).data || {}).rest >= 150 ? 'p' : 'i');
+function repDefault(n, t) { return { ...REP_TYPES[exoType(n, t) === 'p' ? 'p' : 'i'] }; }
 // muscle : celui de la bibliothèque passe avant la devinette
 const _muscleOf = muscleOf;
 // le tableau « séries par muscle » appelle le dos « Dos » : je garde ce nom, et j'y ajoute les nouveaux groupes
@@ -64,8 +68,7 @@ muscleOf = n => { const d = D.settings.get('muscle:' + n); const g = d && !d.del
 // à l'ajout : je crée sa fiche (repos et plage de reps selon le type) si elle n'existe pas
 async function ensureExo(e) {
   const cur = D.exercises.get(e.name); if (cur && !cur.deleted) return;
-  const poly = e.type === 'p';
-  await putDoc('exercises', e.name, { rep_min: poly ? 5 : 8, rep_max: poly ? 10 : 15, increment: poly ? 2.5 : 1, rest: poly ? 180 : 90 });
+  await putDoc('exercises', e.name, { ...repDefault(e.name, e.type), rest: e.type === 'p' ? 180 : 90 });
 }
 function customExoForm(onDone, preset) {
   const ov = overlay('flow'), x = { name: preset || '', muscle: LIB_MUSCLES[0], type: 'i' };

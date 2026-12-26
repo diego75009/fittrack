@@ -57,6 +57,15 @@ async function renameToLibrary() {
   await loadAll(); render(); msg('Tes exercices portent maintenant les noms de la bibliothèque');
 }
 
+/* ====== Une fois : fourchettes de reps selon le type de l'exercice (choix du propriétaire) ======
+   Ne change que rep_min, rep_max et la charge à ajouter : séries, repos et réglages restent. */
+const REPS_V = 'migr:reps1';
+async function repsByType() {
+  if (D.settings.get(REPS_V)) return;
+  const list = live('exercises').map(e => ['exercises', e.key, { ...e.data, ...repDefault(e.key) }]);
+  list.push(['settings', REPS_V, { at: Date.now(), types: REP_TYPES }]);
+  await putDocs(list); await loadAll(); render(); msg('Fourchettes de reps : 8–12 en polyarticulaire, 8–15 en isolation');
+}
 /* ====== démarrage ====== */
 // Les réglages ne s'ouvrent qu'une fois : on attend la synchro (le PC a peut-être déjà ton profil),
 // et un paramétrage déjà fait dans Nutrition compte comme fait.
@@ -108,7 +117,7 @@ initApp().then(async () => {
   await syncDone();
   if (!META.lastSync && SYNC.status === 'auth') { if (!await askPairing()) return; }
   if (!META.lastSync && SYNC.status !== 'ok') return;   // jamais synchronisé et PC injoignable : je ne lance pas les réglages à l'aveugle
-  if (SYNC.status === 'ok' && live('workouts').length) await renameToLibrary();   // seulement à jour avec le PC, sinon au prochain lancement
+  if (SYNC.status === 'ok' && live('workouts').length) { await renameToLibrary(); await repsByType(); }   // seulement à jour avec le PC, sinon au prochain lancement
   const p = coach(); if (p.nutriDone) return;
   const np = nutriDoc();
   if (np && num(np.base)) return saveCoach({ ...p, nutriDone: true, kcal: num(np.base), kcalManual: true, steps: num(np.refSteps) || 15000,
@@ -120,7 +129,7 @@ initApp().then(async () => {
    iOS garde souvent l'ancienne version en mémoire : je vérifie s'il y a du nouveau à chaque retour dans l'app,
    et je recharge une fois quand la nouvelle version prend la main (la séance en cours est sauvée avant).
    APP_V doit suivre le numéro de CACHE dans sw.js (affiché dans Profil → Synchro). */
-const APP_V = 35;
+const APP_V = 36;
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || reloaded) return; reloaded = true; try { saveWip(); } catch (e) { } location.reload(); });
