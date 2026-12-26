@@ -90,7 +90,7 @@ function sessionView() {
         if (ok) { const top = Math.max(...sv.map(t => parseFloat(t.weight))); up.hidden = false; up.textContent = `Objectif atteint : la prochaine fois, passe à ${fmt(top + c.increment, 2)} kg.`; if (built && !ex.reached) ding(); } else up.hidden = true; ex.reached = !!ok; };
       const sets = h('div', { class: 'sets2' }, h('div', { class: 'st-h' }, h('span', {}, '#'), h('span', {}, 'Avant'), h('span', {}, 'kg'), h('span', {}, 'reps'), h('span', {}, 'RIR'), h('span', {})));
       ex.sets.forEach((s, j) => {
-        const p0 = prev[j], q = (s.tw != null || s.tr != null) ? { weight: s.tw ?? (p0 ? p0.weight : ''), reps: s.tr ?? (p0 ? p0.reps : '') } : p0;
+        const p0 = prev[j], q = p0 || ((s.tw != null || s.tr != null) ? { weight: s.tw ?? '', reps: s.tr ?? '' } : null);
         const row = h('div', { class: 'st-r' }), ck = h('button', { type: 'button', class: 'ck', 'aria-label': 'Valider la série' }, SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>'));
         const paint = () => { row.classList.toggle('done', !!s.done); upd(); chk(); };
         const wIn = h('input', { inputmode: 'decimal', placeholder: q && q.weight !== '' ? String(q.weight) : '–', value: s.weight, oninput: e => { s.weight = e.target.value.replace(',', '.'); s.done = s.weight !== '' && s.reps !== ''; paint(); } });

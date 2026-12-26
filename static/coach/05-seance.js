@@ -59,7 +59,7 @@ function focusView() {
   w.append(h('div', { class: 'fo-sets' }, ex.sets.map((t, j) => h('button', { type: 'button', class: (j === draft.curSet ? 'on ' : '') + (t.done ? 'd' : ''), onclick: () => { draft.curSet = j; redraw(); } },
     t.done ? `${t.reps}×${fmt(t.weight, 2)}` : `Série ${j + 1}`))));
   // molettes reps × kg
-  if (s.weight === '' || s.weight == null) s.weight = s.tw ?? (p0 ? p0.weight : (ex.sets[draft.curSet - 1] || {}).weight ?? 0);
+  if (s.weight === '' || s.weight == null) s.weight = p0 ? p0.weight : s.tw ?? (ex.sets[draft.curSet - 1] || {}).weight ?? 0; // la dernière séance d'abord, le programme seulement la première fois
   const kgv = Math.round((parseFloat(s.weight) || 0) * 2) / 2, repv = s.reps === '' || s.reps == null ? null : Math.round(parseFloat(s.reps));
   const go = h('button', { type: 'button', class: 'cta fo-go' });
   const paintGo = () => { const ok = s.reps !== '' && s.reps != null; go.disabled = !ok;
@@ -71,7 +71,7 @@ function focusView() {
   w.append(h('div', { class: 'fo-pick' }, h('div', { class: 'fp-band' }),
     h('div', { class: 'fp-col' }, wr, h('span', { class: 'fp-u' }, 'reps')), h('div', { class: 'fp-x' }, '×'),
     h('div', { class: 'fp-col kg' }, wk, h('button', { type: 'button', class: 'fp-u', onclick: typeKg }, 'kg'))));
-  if (p0 || s.tr != null) w.append(h('p', { class: 'fo-hint' }, `Avant : ${p0 ? `${p0.reps} × ${fmt(p0.weight, 2)} kg` : ''}${s.tr != null ? ` · prévu ${s.tr} reps` : ''}`));
+  if (p0 || s.tr != null) w.append(h('p', { class: 'fo-hint' }, `Avant : ${p0 ? `${p0.reps} × ${fmt(p0.weight, 2)} kg` : ''}${!p0 && s.tr != null ? ` · prévu ${s.tr} reps` : ''}`));
   // RIR ressenti
   const rirs = [[0, '0'], [1, '1'], [2, '2'], ['w', 'Échauffement']];
   w.append(h('div', { class: 'fo-k' }, 'RIR ressenti'), h('div', { class: 'fo-rir' }, rirs.map(([v, t]) => h('button', { type: 'button', class: `r${v}` + (s.rir === v ? ' on' : ''), onclick: e => { s.rir = s.rir === v ? undefined : v; [...e.currentTarget.parentNode.children].forEach((b, i) => b.classList.toggle('on', rirs[i][0] === s.rir)); } }, t))));

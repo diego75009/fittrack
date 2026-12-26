@@ -1613,7 +1613,7 @@ function renderForm(host) {
     const tb = h('table', { class: 'sets' }, h('thead', {}, h('tr', {}, ['#', 'Avant', 'Kg', 'Reps', '✓', ''].map(x => h('th', {}, x)))));
     const body = h('tbody'); tb.append(body);
     ex.sets.forEach((s, j) => {
-      const p0 = prev[j], q = (s.tw != null || s.tr != null) ? { weight: s.tw ?? (p0 ? p0.weight : ''), reps: s.tr ?? (p0 ? p0.reps : '') } : p0, tr = h('tr'), ck = h('button', { type: 'button', title: 'Valider la série' }, '✓');
+      const p0 = prev[j], q = p0 || ((s.tw != null || s.tr != null) ? { weight: s.tw ?? '', reps: s.tr ?? '' } : null), tr = h('tr'), ck = h('button', { type: 'button', title: 'Valider la série' }, '✓');
       const paint = () => { tr.className = s.done ? 'done' : ''; ck.className = s.done ? 'green' : ''; upd(); chk(); };
       const wIn = h('input', { type: 'number', step: '0.25', min: 0, placeholder: q ? String(q.weight) : '', value: s.weight, style: 'width:4.8em', oninput: e => { s.weight = e.target.value; s.done = s.weight !== '' && s.reps !== ''; paint(); } }),
         rIn = h('input', { type: 'number', step: 1, min: 1, placeholder: q ? String(q.reps) : '', value: s.reps, style: 'width:3.8em', oninput: e => { s.reps = e.target.value; s.done = s.weight !== '' && s.reps !== ''; paint(); } });
