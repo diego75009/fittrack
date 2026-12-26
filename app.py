@@ -194,7 +194,7 @@ def api_sync(body):
 COACH_LOCK = threading.Lock()
 COACH_DIR = os.path.join(BASE, "coach")          # dossier de travail de Claude (ses conversations y sont rattachées)
 COACH_READ = ["mcp__fittrack__fittrack_bilan", "mcp__fittrack__fittrack_repas", "mcp__fittrack__fittrack_seances", "mcp__fittrack__fittrack_aliments"]
-COACH_WRITE = ["mcp__fittrack__fittrack_ajouter_aliments", "mcp__fittrack__fittrack_supprimer_aliment"]
+COACH_WRITE = ["mcp__fittrack__fittrack_ajouter_aliments", "mcp__fittrack__fittrack_supprimer_aliment", "mcp__fittrack__fittrack_creer_aliment"]
 HTTP_PORT = 8765
 COACH_PROXY = ""   # proxy/VPN pour joindre Claude (option --proxy, FITTRACK_PROXY, ou fichier proxy.local)
 
