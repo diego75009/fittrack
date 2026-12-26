@@ -1053,7 +1053,7 @@ async function api(method, path, body, headers) {
           sets.push({ exercise: ex, ord: order[ex], set_no: counts[ex], weight: vnum(s.weight, 'Charge', 0, 1000), reps: Math.round(vnum(s.reps, 'Reps', 1, 500)), rpe: vnum(s.rpe, 'RPE', 1, 10, false) });
         }
         const list = [['workouts', body.id || uid(), { date, name, notes, duration_min: dur === null ? null : Math.round(dur), created: old ? old.data.created : stamp(), sets }]];
-        for (const ex of Object.keys(order)) { const e = D.exercises.get(ex); if (!e || e.deleted) list.push(['exercises', ex, { rep_min: 6, rep_max: 12, increment: 2.5 }]); }
+        for (const ex of Object.keys(order)) { const e = D.exercises.get(ex); if (!e || e.deleted) list.push(['exercises', ex, repDefault(ex)]); }
         await putDocs(list); return { ok: true };
       }
       if (method === 'DELETE') { await delDoc('workouts', rest[0]); return { ok: true }; }
@@ -1067,7 +1067,7 @@ async function api(method, path, body, headers) {
           list.push(['workouts', w.key, { ...w.data, sets: w.data.sets.map(s => s.exercise === o ? { ...s, exercise: n } : s) }]);
         const oe = D.exercises.get(o), ne = D.exercises.get(n);
         if (oe && !oe.deleted && (!ne || ne.deleted)) list.push(['exercises', n, { ...oe.data }]);
-        else if (!ne || ne.deleted) list.push(['exercises', n, { rep_min: 6, rep_max: 12, increment: 2.5 }]);
+        else if (!ne || ne.deleted) list.push(['exercises', n, repDefault(n)]);
         if (list.length) await putDocs(list);
         if (oe && !oe.deleted && o !== n) await delDoc('exercises', o);
         return { ok: true };
@@ -1244,7 +1244,7 @@ function avgWindow(rows, key, endDate, days) {
 }
 const lastRow = rows => rows.length ? rows[rows.length - 1] : null;
 const e1rm = (w, r) => w * (1 + r / 30);   // Epley
-const exCfg = n => S.exercises.find(e => e.name === n) || { rep_min: 6, rep_max: 12, increment: 2.5 };
+const exCfg = n => S.exercises.find(e => e.name === n) || repDefault(n);
 
 function sessionsOf(ex) {
   const out = [];
@@ -1633,7 +1633,7 @@ function renderForm(host) {
       if (!draft.name.trim()) return msg('Donne un nom à la séance');
       act(async () => { if (D.settings.get('hideprog:' + draft.name.trim())) await delDoc('settings', 'hideprog:' + draft.name.trim()); await api('POST', '/api/workouts', { id: draft.id, date: draft.date, name: draft.name.trim(), notes: draft.notes, duration_min: draft.duration, sets });
         for (const ex of draft.exercises) { const n = ex.name.trim(), e = D.exercises.get(n); if (!n || ex.setup === undefined || (ex.setup || '') === ((e && !e.deleted && e.data.setup) || '')) continue;
-          const base = e && !e.deleted ? { ...e.data } : { rep_min: 6, rep_max: 12, increment: 2.5 }; if (ex.setup.trim()) base.setup = ex.setup.trim().slice(0, 500); else delete base.setup; await putDoc('exercises', n, base); }
+          const base = e && !e.deleted ? { ...e.data } : repDefault(n); if (ex.setup.trim()) base.setup = ex.setup.trim().slice(0, 500); else delete base.setup; await putDoc('exercises', n, base); }
         draft = null; }, draft.id ? 'Modifications enregistrées' : 'Séance enregistrée');
     } }, draft.id ? 'Enregistrer les modifications' : 'Enregistrer la séance'), ' ',
     btn('Annuler (ne rien enregistrer)', () => { draft = null; render(); scrollTo(0, 0); })));
