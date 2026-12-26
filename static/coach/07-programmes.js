@@ -11,14 +11,17 @@ function openProgram(n) {
 async function saveProgram() {
   const n = PED.name.trim(); if (!n) return msg('Donne un nom à ta séance');
   const exs = PED.exercises.filter(e => e.name.trim());
-  const list = [['settings', 'progmeta:' + n, { ...PED.meta, order: (progMeta(PED.orig) || {}).order ?? Date.now() }]];
+  const meta = { ...PED.meta, ex: Object.fromEntries(Object.entries(PED.meta.ex).map(([k, v]) => { const { range, ...o } = v; return [k, o]; })) };
+  const list = [['settings', 'progmeta:' + n, { ...meta, order: (progMeta(PED.orig) || {}).order ?? Date.now() }]];
   if (PED.orig && PED.orig !== n) list.push(['settings', 'hideprog:' + PED.orig, { t: Date.now() }]);
   await putDocs(list);
   if (D.settings.get('hideprog:' + n)) await delDoc('settings', 'hideprog:' + n);
   if (PED.orig && PED.orig !== n) { if (routineOf(PED.orig)) await api('DELETE', '/api/routines/' + encodeURIComponent(PED.orig)); await delDoc('settings', 'progmeta:' + PED.orig); }
   if (exs.length) await api('POST', '/api/routines', { name: n, exercises: exs });
   else if (routineOf(n)) await api('DELETE', '/api/routines/' + encodeURIComponent(n));
-  for (const e of exs) { const r = PED.meta.ex[e.name] || {}; if (r.rest != null) { const c = exCfg(e.name); await putDoc('exercises', e.name, { ...(D.exercises.get(e.name) || {}).data, rep_min: c.rep_min, rep_max: c.rep_max, increment: c.increment, rest: r.rest }); } }
+  // repos et fourchette de reps : réglages de l'exercice (servent au conseil de surcharge progressive)
+  for (const e of exs) { const r = PED.meta.ex[e.name] || {}; if (r.rest != null || r.range) { const c = exCfg(e.name), g = r.range || {};
+    await putDoc('exercises', e.name, { ...(D.exercises.get(e.name) || {}).data, rep_min: g.rep_min ?? c.rep_min, rep_max: g.rep_max ?? c.rep_max, increment: g.increment ?? c.increment, ...(r.rest != null ? { rest: r.rest } : {}) }); } }
   PED = null; await loadAll(); render(); msg('Séance enregistrée');
 }
 // 1) combien de séances ? 2) quels jours ? → crée Séance 1…N
@@ -97,6 +100,14 @@ function exerciseEditView() {
     h('span', {}, t.reps ? String(t.reps) + (t.weight ? ` × ${fmt(t.weight, 2)}` : '') : `${cfg.rep_min}-${cfg.rep_max}`), h('span', { class: 'rir r' + (r.rir[j] ?? 0) }, String(r.rir[j] ?? 0)))),
     h('button', { type: 'button', class: 'sc add', 'aria-label': 'Ajouter une série', onclick: () => { const l = e.sets[e.sets.length - 1]; e.sets.push({ weight: l ? l.weight : null, reps: l ? l.reps : null }); render(); } }, '+'));
   w.append(h('div', { class: 'fo-k' }, 'Séries'), chips);
+  // fourchette de reps : au-delà du haut de la fourchette sur toutes les séries, je conseille d'augmenter la charge
+  const g = { rep_min: cfg.rep_min, rep_max: cfg.rep_max, increment: cfg.increment, ...(r.range || {}) }, setG = (k, v) => { r.range = { ...g, [k]: v }; render(); };
+  w.append(h('div', { class: 'fo-k row-k' }, h('span', {}, 'Fourchette de reps'), h('small', {}, 'pour la surcharge progressive')),
+    h('div', { class: 'pe-sets' },
+      h('button', { type: 'button', class: 'sc', onclick: () => sheet('Reps minimum', g.rep_min, 'reps', v => v !== null && setG('rep_min', clamp(Math.round(v), 1, g.rep_max)), { min: 1, max: 100 }) }, h('span', {}, `Min ${g.rep_min}`)),
+      h('button', { type: 'button', class: 'sc', onclick: () => sheet('Reps maximum', g.rep_max, 'reps', v => v !== null && setG('rep_max', clamp(Math.round(v), g.rep_min, 100)), { min: 1, max: 100 }) }, h('span', {}, `Max ${g.rep_max}`)),
+      h('button', { type: 'button', class: 'sc', onclick: () => sheet('Charge à ajouter', g.increment, 'kg', v => v && setG('increment', clamp(v, 0.25, 100)), { min: 0.25, max: 100 }) }, h('span', {}, `+${fmt(g.increment, 2)} kg`))),
+    h('p', { class: 'fo-hint' }, `Quand tu fais ${g.rep_max} reps ou plus sur toutes tes séries, je te conseille de passer à +${fmt(g.increment, 2)} kg. Réglage de l’exercice, valable dans toutes tes séances.`));
   // repos
   const rest = r.rest ?? cfg.rest ?? (poly ? 180 : 90);
   const mins = Array.from({ length: 11 }, (_, k) => k), secsV = Array.from({ length: 12 }, (_, k) => k * 5);
