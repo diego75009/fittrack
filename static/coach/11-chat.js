@@ -192,7 +192,7 @@ function chatView(ov) {
   }
   const fresh = h('button', { type: 'button', class: 'circ', 'aria-label': 'Nouvelle conversation', onclick: () => { const c = chatLoad(); if (c.msgs.length && !confirm('Commencer une nouvelle conversation ?')) return; chatSave({ session: '', msgs: [] }); chatRedraw(); } }, SVG('<path d="M12 5v14M5 12h14"/>'));
   root.append(h('div', { class: 'pg-bar ch-bar' }, ov ? circBtn('back', () => { mic.stop(); ov.close(); }, 'Fermer') : h('span', { class: 'circ-ph' }), h('div', { class: 'f-title' }, 'Coach'), fresh),
-    list, h('div', { class: 'ch-in' }, pv, att, mic, inp, send_));
+    list, h('div', { class: 'ch-in' }, pv, h('div', { class: 'ch-tools' }, att, mic), inp, send_));
   CHAT.views.add(v); v.draw(); paintPv(); requestAnimationFrame(grow);
   return root;
 }
