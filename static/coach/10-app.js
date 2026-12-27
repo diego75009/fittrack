@@ -1,10 +1,10 @@
 "use strict";
-/* ====== navigation : Aujourd'hui · Musculation · Profil ====== */
+/* ====== navigation : Aujourd'hui · Nutrition · Musculation · Coach · Profil ====== */
 const OLD = { ...VIEWS }; const VIEW_WEIGHT_OLD = OLD.weight[1];
 for (const k of Object.keys(VIEWS)) delete VIEWS[k];
-Object.assign(VIEWS, { weight: ['Aujourd’hui', viewHome], workouts: ['Musculation', viewMuscu], profil: ['Profil', viewProfil], nutrition: ['Nutrition', viewNutri], steps: ['Calories selon les pas', viewSteps2], progress: ['Progression', viewProgress2], photos: ['Photos', viewPhotos2], sync: ['Synchro', OLD.sync[1]], library: ['Bibliothèque', viewLibrary] });
-const NAV = ['weight', 'nutrition', 'workouts', 'profil'], PARENT = { progress: 'workouts', library: 'workouts', steps: 'profil', photos: 'profil', sync: 'profil' };
-const navIcon = k => k === 'weight' ? h('span', { class: 'cal' }, String(new Date().getDate())) : SVG(k === 'workouts' ? I.dumb : k === 'nutrition' ? '<path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5M17 3c-2 2-2 6 0 8v10"/>' : I.user);
+Object.assign(VIEWS, { weight: ['Aujourd’hui', viewHome], workouts: ['Musculation', viewMuscu], profil: ['Profil', viewProfil], nutrition: ['Nutrition', viewNutri], steps: ['Calories selon les pas', viewSteps2], progress: ['Progression', viewProgress2], photos: ['Photos', viewPhotos2], sync: ['Synchro', OLD.sync[1]], library: ['Bibliothèque', viewLibrary], coach: ['Coach', () => viewCoach()] });   // viewCoach : 11-chat.js
+const NAV = ['weight', 'nutrition', 'workouts', 'coach', 'profil'], PARENT = { progress: 'workouts', library: 'workouts', steps: 'profil', photos: 'profil', sync: 'profil' };
+const navIcon = k => k === 'weight' ? h('span', { class: 'cal' }, String(new Date().getDate())) : SVG(k === 'workouts' ? I.dumb : k === 'nutrition' ? '<path d="M7 3v8a2 2 0 0 0 2 2v8M5 3v5M9 3v5M17 3c-2 2-2 6 0 8v10"/>' : k === 'coach' ? '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>' : I.user);
 render = function () {
   SYNC.stale = false; FORM_DIRTY = false;
   if (!VIEWS[tab]) tab = 'weight';
@@ -13,7 +13,7 @@ render = function () {
   const app = document.getElementById('app'), view = VIEWS[tab][1]();
   const h2 = view.querySelector(':scope > h2'); if (h2 && tab !== 'weight') h2.remove();
   document.body.dataset.view = tab; document.body.classList.toggle('focus', tab === 'workouts' && ((!!draft && !draft.list) || !!PED));
-  app.replaceChildren(['weight', 'nutrition', 'workouts', 'photos', 'progress', 'steps', 'profil'].includes(tab) || document.body.classList.contains('focus') ? '' : h('div', { class: 'pg-head' }, NAV.includes(tab) ? h('span', { class: 'circ-ph' }) : circBtn('back', () => { location.hash = PARENT[tab]; }, 'Retour'), h('div', { class: 'f-title' }, VIEWS[tab][0]), h('span', { class: 'circ-ph' })), view);
+  app.replaceChildren(['weight', 'nutrition', 'workouts', 'coach', 'photos', 'progress', 'steps', 'profil'].includes(tab) || document.body.classList.contains('focus') ? '' : h('div', { class: 'pg-head' }, NAV.includes(tab) ? h('span', { class: 'circ-ph' }) : circBtn('back', () => { location.hash = PARENT[tab]; }, 'Retour'), h('div', { class: 'f-title' }, VIEWS[tab][0]), h('span', { class: 'circ-ph' })), view);
   app.querySelectorAll('table.stack').forEach(t => { const hs = [...t.querySelectorAll('thead th')].map(x => x.textContent);
     t.querySelectorAll('tbody tr').forEach(r => [...r.cells].forEach((c, i) => { c.dataset.l = hs[i] || ''; })); });
   updateBadge();
@@ -129,7 +129,7 @@ initApp().then(async () => {
    iOS garde souvent l'ancienne version en mémoire : je vérifie s'il y a du nouveau à chaque retour dans l'app,
    et je recharge une fois quand la nouvelle version prend la main (la séance en cours est sauvée avant).
    APP_V doit suivre le numéro de CACHE dans sw.js (affiché dans Profil → Synchro). */
-const APP_V = 37;
+const APP_V = 38;
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller; let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || reloaded) return; reloaded = true; try { saveWip(); } catch (e) { } location.reload(); });

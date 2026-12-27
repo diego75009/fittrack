@@ -18,12 +18,16 @@ function chatText(t) {
   }
   return box;
 }
-// la proposition du coach (bloc ```fittrack … ```) → carte à valider
+// les propositions du coach (blocs ```fittrack … ```, un ou plusieurs) → cartes à valider
+const CHAT_ACTS = ['ajouter_aliments', 'noter_jour'];
 function chatSplit(t) {
-  const m = String(t).match(/```fittrack\s*([\s\S]*?)```/);
-  if (!m) return { text: t, action: null };
-  let a = null; try { a = JSON.parse(m[1]); } catch (e) { }
-  return { text: t.replace(m[0], '').trim(), action: a && a.action === 'ajouter_aliments' && Array.isArray(a.aliments) ? a : null };
+  const acts = []; let text = String(t);
+  for (const m of String(t).matchAll(/```fittrack\s*([\s\S]*?)```/g)) {
+    text = text.replace(m[0], '');
+    let a = null; try { a = JSON.parse(m[1]); } catch (e) { }
+    if (a && CHAT_ACTS.includes(a.action) && (a.action !== 'ajouter_aliments' || Array.isArray(a.aliments))) acts.push(a);
+  }
+  return { text: text.trim(), actions: acts };
 }
 // valeurs d'un aliment proposé : depuis mes aliments si la clé est connue (calcul FitTrack), sinon celles du coach
 function chatItem(x) {
@@ -35,7 +39,30 @@ function chatItem(x) {
   if (!String(x.nom || '').trim() || v.kcal == null || v.kcal < 0 || v.kcal > 5000) return null;
   return { key: 'coach', name: String(x.nom).trim().slice(0, 80), ...(g ? { g: r1(g) } : {}), ...Object.fromEntries(NK.map(k => [k, r1(v[k] || 0)])) };
 }
-function chatAction(a, done) {
+// marque une proposition comme faite dans la conversation gardée sur l'appareil
+function chatDone(a) { a.done = true; const c = chatLoad();
+  for (const m of c.msgs) for (const x of (m.actions || (m.action ? [m.action] : []))) if (x.id ? x.id === a.id : x.at === a.at) x.done = true;
+  chatSave(c); }
+function chatAction(a, done) { return a.action === 'noter_jour' ? chatDayCard(a, done) : chatFoodCard(a, done); }
+// poids et/ou pas d'un jour : même enregistrement que l'accueil (pesée + pas de la ligne du jour)
+function chatDayCard(a, done) {
+  const kg = a.poids == null || a.poids === '' ? null : num(a.poids), st = a.pas == null || a.pas === '' ? null : Math.round(num(a.pas));
+  const ok = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') && a.date >= addDays(today(), -60) && a.date <= today()
+    && (kg !== null || st !== null) && (kg === null || (kg >= 20 && kg <= 400)) && (st === null || (st >= 0 && st <= 200000));
+  const x = ok ? dayData(a.date) : {}, row = (t, v, old) => h('div', { class: 'ch-act-r' }, h('span', {}, t, !done && old != null && String(old) !== String(v) ? h('small', {}, ` · avant ${old}`) : ''), h('b', { class: 'num' }, v));
+  const card = h('div', { class: 'ch-act' },
+    h('div', { class: 'ch-act-t' }, ok ? `Journée · ${a.date === today() ? 'aujourd’hui' : a.date === addDays(today(), -1) ? 'hier' : longDate(a.date)}` : 'Proposition illisible'),
+    ...(ok ? [kg !== null ? row('Poids', fmt(kg, 2) + ' kg', x.kg != null ? fmt(x.kg, 2) + ' kg' : null) : '', st !== null ? row('Pas', fmt(st, 0), x.steps != null ? fmt(x.steps, 0) : null) : ''] : []));
+  if (done) card.append(h('p', { class: 'ch-act-ok' }, '✓ Enregistré'));
+  else if (ok) card.append(cta('Enregistrer', async () => {
+    const k = kg ?? x.kg, s = st ?? x.steps;
+    if (k !== null) await api('POST', '/api/weights', { date: a.date, kg: k, steps: s ?? '', why: x.why || undefined });
+    if (st !== null) await setDay(a.date, { steps: st });
+    await loadAll(); chatDone(a); msg([kg !== null ? `Pesée ${fmt(kg, 2)} kg` : '', st !== null ? `${fmt(st, 0)} pas` : ''].filter(Boolean).join(' · ') + ' enregistré' + (kg !== null && st !== null ? 's' : ''));
+    card.replaceWith(chatAction(a, true)); if (tab !== 'coach') render(); }, 'sm'));
+  return card;
+}
+function chatFoodCard(a, done) {
   const ok = /^\d{4}-\d{2}-\d{2}$/.test(a.date || '') && a.date >= addDays(today(), -60) && a.date <= addDays(today(), 14) && MEALS.some(m => m[0] === a.repas);
   const items = (a.aliments || []).slice(0, 30).map(chatItem).filter(Boolean), tot = totals(items);
   const card = h('div', { class: 'ch-act' },
@@ -46,47 +73,90 @@ function chatAction(a, done) {
   else if (ok && items.length) card.append(cta('Ajouter', async () => {
     const cur = foodDoc(a.date), hh = { pdj: 8, dej: 12, din: 19 }[a.repas];
     await saveFood(a.date, { ...cur, fast: false, entries: [...cur.entries, ...items.map(e => ({ id: uid(), h: hh, meal: a.repas, img: '', ...e }))] });
-    a.done = true; const c = chatLoad(); const m = c.msgs.find(x => x.action && x.at === a.at); if (m) { m.action.done = true; chatSave(c); }
-    msg(`${items.length} aliment${items.length > 1 ? 's' : ''} ajouté${items.length > 1 ? 's' : ''} · ${fmt(tot.kcal, 0)} kcal`); card.replaceWith(chatAction(a, true)); render(); }, 'sm'));
+    await loadAll(); chatDone(a);
+    msg(`${items.length} aliment${items.length > 1 ? 's' : ''} ajouté${items.length > 1 ? 's' : ''} · ${fmt(tot.kcal, 0)} kcal`); card.replaceWith(chatAction(a, true)); if (tab !== 'coach') render(); }, 'sm'));
   return card;
 }
 
-function openChat() {
-  const ov = overlay('flow ch-ov'), c = chatLoad(), list = h('div', { class: 'ch-list' });
-  let busy = false;
-  const bubble = m => { const el = h('div', { class: 'ch-m ' + m.role }, m.role === 'coach' ? chatText(m.text) : h('p', {}, m.text));
-    if (m.action) el.append(chatAction(m.action, m.action.done)); if (m.err) el.classList.add('err'); return el; };
-  const scroll = () => requestAnimationFrame(() => { ov.scrollTop = ov.scrollHeight; });
-  const draw = () => { list.replaceChildren(...(c.msgs.length ? c.msgs.map(bubble) : [h('div', { class: 'ch-hi' }, h('b', {}, 'Ton coach'),
-    h('p', {}, 'Pose-moi une question sur ta nutrition, ton poids ou tes séances. Je lis tes données FitTrack.'),
-    h('div', { class: 'ch-sug' }, ['Fais le bilan de ma semaine', 'Il me reste combien pour aujourd’hui ?', 'Prépare mon déjeuner de demain', 'Compare mes dernières séances'].map(s => h('button', { type: 'button', onclick: () => send(s) }, s))))]),
-    ...(busy ? [h('div', { class: 'ch-m coach typing' }, h('span'), h('span'), h('span'))] : [])); scroll(); };
-  const inp = h('textarea', { rows: 1, placeholder: 'Écris au coach…', oninput: () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; },
-    onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } });
-  async function send(text) {
-    const t = String(text ?? inp.value).trim(); if (!t || busy) return;
-    inp.value = ''; inp.style.height = 'auto';
-    c.msgs.push({ role: 'me', text: t, at: Date.now() }); busy = true; chatSave(c); draw();
-    try {
-      const r = await fetchT('/api/coach', { method: 'POST', headers: hdr({ 'Content-Type': 'application/json' }), body: JSON.stringify({ message: t, session: c.session }) }, 250000);
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 401) throw new Error('Code d’appairage requis : va dans Profil → Synchro');
-      if (!r.ok) throw new Error(j.error || 'Le coach ne répond pas');
-      c.session = j.session || c.session; const at = Date.now(), sp = chatSplit(j.text);
-      c.msgs.push({ role: 'coach', text: sp.text, at, ...(sp.action ? { action: { ...sp.action, at } } : {}) });
-    } catch (e) {
-      c.msgs.push({ role: 'coach', err: true, at: Date.now(), text: e.name === 'AbortError' ? 'Le coach a mis trop de temps à répondre.' : navigator.onLine === false || e instanceof TypeError ? 'Je n’arrive pas à joindre le PC : le coach tourne sur ton PC, il doit être allumé et sur le même Wi-Fi.' : e.message });
-    }
-    busy = false; chatSave(c); draw();
+
+/* ---- état partagé : l'onglet Coach et la pastille montrent la même conversation ----
+   La réponse attendue survit à un rafraîchissement de la page (synchro) : chaque vue affichée se redessine à la fin. */
+const CHAT = { busy: false, draft: '', views: new Set() };
+const chatRedraw = () => CHAT.views.forEach(v => document.body.contains(v.el) ? v.draw() : CHAT.views.delete(v));
+async function chatSend(text) {
+  const t = String(text || '').trim(); if (!t || CHAT.busy) return false;
+  const c = chatLoad(); c.msgs.push({ role: 'me', text: t, at: Date.now() }); chatSave(c);
+  CHAT.busy = true; chatRedraw();
+  try {
+    const r = await fetchT('/api/coach', { method: 'POST', headers: hdr({ 'Content-Type': 'application/json' }), body: JSON.stringify({ message: t, session: c.session }) }, 250000);
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) throw new Error('Code d’appairage requis : va dans Profil → Synchro');
+    if (!r.ok) throw new Error(j.error || 'Le coach ne répond pas');
+    const at = Date.now(), sp = chatSplit(j.text), c2 = chatLoad();
+    c2.session = j.session || c2.session;
+    c2.msgs.push({ role: 'coach', text: sp.text, at, ...(sp.actions.length ? { actions: sp.actions.map((a, i) => ({ ...a, at, id: at + '-' + i })) } : {}) });
+    chatSave(c2);
+  } catch (e) {
+    const c2 = chatLoad();
+    c2.msgs.push({ role: 'coach', err: true, at: Date.now(), text: e.name === 'AbortError' ? 'Le coach a mis trop de temps à répondre.' : navigator.onLine === false || e instanceof TypeError ? 'Je n’arrive pas à joindre le PC : le coach tourne sur ton PC, il doit être allumé et sur le même Wi-Fi.' : e.message });
+    chatSave(c2);
   }
-  ov.append(h('div', { class: 'f-in ch' },
-    h('div', { class: 'pg-bar ch-bar' }, circBtn('back', () => ov.close(), 'Fermer'), h('div', { class: 'f-title' }, 'Coach'),
-      h('button', { type: 'button', class: 'circ', 'aria-label': 'Nouvelle conversation', onclick: () => { if (c.msgs.length && !confirm('Commencer une nouvelle conversation ?')) return; c.session = ''; c.msgs = []; chatSave(c); draw(); } }, SVG('<path d="M12 5v14M5 12h14"/>'))),
-    list,
-    h('div', { class: 'ch-in' }, inp, h('button', { type: 'button', class: 'ch-send', 'aria-label': 'Envoyer', onclick: () => send() }, SVG('<path d="M5 12h13M13 6l6 6-6 6"/>')))));
-  draw();
+  CHAT.busy = false; chatRedraw(); return true;
 }
 
-// le petit rond, posé une fois sur la page (caché pendant une séance en plein écran)
+/* ---- dictée : reconnaissance vocale du navigateur (Safari / Chrome), en français ----
+   Le texte reconnu s'écrit dans la zone de saisie ; tu relis, puis tu envoies. */
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+function chatMic(inp, onText) {
+  const b = h('button', { type: 'button', class: 'ch-mic', 'aria-label': 'Dicter' }, SVG('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'));
+  let rec = null;
+  const stop = () => { if (rec) { try { rec.stop(); } catch (e) { } } };
+  b.onclick = () => {
+    if (rec) return stop();
+    if (!SpeechRec) { inp.focus(); return msg('Dictée indisponible ici : touche le micro du clavier.'); }
+    const base = inp.value.trim() ? inp.value.trim() + ' ' : '';
+    rec = new SpeechRec(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = false;
+    rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; onText(base + t.trim()); };
+    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') msg('Autorise le micro pour FitTrack dans les réglages.'); else if (e.error !== 'no-speech' && e.error !== 'aborted') msg('La dictée n’a pas marché, réessaie.'); };
+    rec.onend = () => { rec = null; b.classList.remove('on'); };
+    try { rec.start(); b.classList.add('on'); } catch (e) { rec = null; msg('La dictée n’a pas pu démarrer.'); }
+  };
+  b.stop = stop;
+  return b;
+}
+
+// la conversation : dans l'onglet (page) ou dans la fenêtre ouverte par la pastille (ov)
+function chatView(ov) {
+  const root = h('div', { class: 'f-in ch' + (ov ? '' : ' ch-tab') }), list = h('div', { class: 'ch-list' });
+  const bubble = m => { const el = h('div', { class: 'ch-m ' + m.role }, m.role === 'coach' ? chatText(m.text) : h('p', {}, m.text));
+    for (const a of (m.actions || (m.action ? [m.action] : []))) el.append(chatAction(a, a.done));
+    if (m.err) el.classList.add('err'); return el; };
+  const scroll = () => requestAnimationFrame(() => { if (ov) ov.scrollTop = ov.scrollHeight; else window.scrollTo(0, document.documentElement.scrollHeight); });
+  const v = { el: root, draw() { const c = chatLoad();
+    list.replaceChildren(...(c.msgs.length ? c.msgs.map(bubble) : [h('div', { class: 'ch-hi' }, h('b', {}, 'Ton coach'),
+      h('p', {}, 'Pose-moi une question sur ta nutrition, ton poids ou tes séances. Je lis tes données FitTrack, et je peux noter ton poids, tes pas ou tes repas : tu valides d’un bouton.'),
+      h('div', { class: 'ch-sug' }, ['Fais le bilan de ma semaine', 'Il me reste combien pour aujourd’hui ?', 'Note mon poids et mes pas du jour', 'Prépare mon déjeuner de demain'].map(s => h('button', { type: 'button', onclick: () => { if (!s.startsWith('Note')) return send(s); inp.value = CHAT.draft = 'Note pour aujourd’hui : poids '; inp.focus(); } }, s))))]),
+      ...(CHAT.busy ? [h('div', { class: 'ch-m coach typing' }, h('span'), h('span'), h('span'))] : []));
+    send_.disabled = CHAT.busy; scroll(); } };
+  const grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; };
+  const inp = h('textarea', { rows: 1, placeholder: 'Écris ou dicte au coach…', oninput: () => { CHAT.draft = inp.value; grow(); },
+    onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } });
+  inp.value = CHAT.draft;
+  const mic = chatMic(inp, t => { inp.value = CHAT.draft = t; grow(); });
+  const send_ = h('button', { type: 'button', class: 'ch-send', 'aria-label': 'Envoyer', onclick: () => send() }, SVG('<path d="M5 12h13M13 6l6 6-6 6"/>'));
+  async function send(text) {
+    mic.stop(); const t = String(text ?? inp.value).trim(); if (!t || CHAT.busy) return;
+    inp.value = CHAT.draft = ''; grow(); inp.blur(); await chatSend(t);
+  }
+  const fresh = h('button', { type: 'button', class: 'circ', 'aria-label': 'Nouvelle conversation', onclick: () => { const c = chatLoad(); if (c.msgs.length && !confirm('Commencer une nouvelle conversation ?')) return; chatSave({ session: '', msgs: [] }); chatRedraw(); } }, SVG('<path d="M12 5v14M5 12h14"/>'));
+  root.append(h('div', { class: 'pg-bar ch-bar' }, ov ? circBtn('back', () => { mic.stop(); ov.close(); }, 'Fermer') : h('span', { class: 'circ-ph' }), h('div', { class: 'f-title' }, 'Coach'), fresh),
+    list, h('div', { class: 'ch-in' }, mic, inp, send_));
+  CHAT.views.add(v); v.draw(); requestAnimationFrame(grow);
+  return root;
+}
+function openChat() { const ov = overlay('flow ch-ov'); ov.append(chatView(ov)); }
+const viewCoach = () => chatView(null);
+
+// le petit rond, posé une fois sur la page (caché pendant une séance en plein écran et sur l'onglet Coach)
 document.body.append(h('button', { type: 'button', id: 'ch-fab', 'aria-label': 'Coach', onclick: openChat },
   h('img', { src: '/icon.svg', alt: '' })));   // le logo de FitTrack
