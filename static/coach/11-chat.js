@@ -7,11 +7,13 @@ const CHAT_KEY = 'fittrack:coach-chat';
 const chatLoad = () => { try { return JSON.parse(localStorage.getItem(CHAT_KEY) || 'null') || { session: '', msgs: [] }; } catch (e) { return { session: '', msgs: [] }; } };
 const chatSave = c => { try { localStorage.setItem(CHAT_KEY, JSON.stringify({ session: c.session, msgs: c.msgs.slice(-60) })); } catch (e) { } };
 
+// le chat ne montre que du texte : tout bloc de code (fermé ou coupé), le `code` en ligne et les titres « # » sont retirés
+const chatClean = t => String(t).replace(/```[\s\S]*?(```|$)/g, '').replace(/`([^`\n]*)`/g, '$1').replace(/`/g, '').replace(/^\s*#{1,6}\s+/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 // un peu de mise en forme : **gras**, listes « - », retours à la ligne (sans HTML venu de la réponse)
 function chatText(t) {
   const box = h('div', { class: 'ch-tx' });
   let ul = null;
-  for (const line of String(t).split('\n')) {
+  for (const line of chatClean(t).split('\n')) {
     const li = line.match(/^\s*[-*•]\s+(.*)/), parts = (li ? li[1] : line).split(/\*\*(.+?)\*\*/g).map((x, i) => i % 2 ? h('b', {}, x) : x);
     if (li) { if (!ul) box.append(ul = h('ul')); ul.append(h('li', {}, ...parts)); continue; }
     ul = null; box.append(line.trim() ? h('p', {}, ...parts) : h('i', { class: 'ch-gap' }));
@@ -21,13 +23,12 @@ function chatText(t) {
 // les propositions du coach (blocs ```fittrack … ```, un ou plusieurs) → cartes à valider
 const CHAT_ACTS = ['ajouter_aliments', 'noter_jour'];
 function chatSplit(t) {
-  const acts = []; let text = String(t);
-  for (const m of String(t).matchAll(/```fittrack\s*([\s\S]*?)```/g)) {
-    text = text.replace(m[0], '');
+  const acts = [];
+  for (const m of String(t).matchAll(/```[a-z]*\s*([\s\S]*?)```/gi)) {   // ```fittrack (ou ```json par erreur)
     let a = null; try { a = JSON.parse(m[1]); } catch (e) { }
     if (a && CHAT_ACTS.includes(a.action) && (a.action !== 'ajouter_aliments' || Array.isArray(a.aliments))) acts.push(a);
   }
-  return { text: text.trim(), actions: acts };
+  return { text: chatClean(t), actions: acts };
 }
 // valeurs d'un aliment proposé : depuis mes aliments si la clé est connue (calcul FitTrack), sinon celles du coach
 function chatItem(x) {
