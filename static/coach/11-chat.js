@@ -144,7 +144,7 @@ function chatPhoto(onPick) {
 /* ---- dictée : reconnaissance vocale du navigateur (Safari / Chrome), en français ----
    Le texte reconnu s'écrit dans la zone de saisie ; tu relis, puis tu envoies. */
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-function chatMic(inp, onText) {
+function chatMic(inp, onText, onEnd) {
   const b = h('button', { type: 'button', class: 'ch-mic', 'aria-label': 'Dicter' }, SVG('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'));
   let rec = null;
   const stop = () => { if (rec) { try { rec.stop(); } catch (e) { } } };
@@ -155,8 +155,8 @@ function chatMic(inp, onText) {
     rec = new SpeechRec(); rec.lang = 'fr-FR'; rec.interimResults = true; rec.continuous = false;
     rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; onText(base + t.trim()); };
     rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') msg('Autorise le micro pour FitTrack dans les réglages.'); else if (e.error !== 'no-speech' && e.error !== 'aborted') msg('La dictée n’a pas marché, réessaie.'); };
-    rec.onend = () => { rec = null; b.classList.remove('on'); };
-    try { rec.start(); b.classList.add('on'); } catch (e) { rec = null; msg('La dictée n’a pas pu démarrer.'); }
+    rec.onend = () => { rec = null; b.classList.remove('on'); onEnd && onEnd(); };
+    try { rec.start(); b.classList.add('on'); onEnd && onEnd(); } catch (e) { rec = null; msg('La dictée n’a pas pu démarrer.'); }
   };
   b.stop = stop;
   return b;
@@ -176,23 +176,25 @@ function chatView(ov) {
       ...(CHAT.busy ? [h('div', { class: 'ch-m coach typing' }, h('span'), h('span'), h('span'))] : []));
     send_.disabled = CHAT.busy; scroll(); } };
   const grow = () => { inp.style.height = 'auto'; inp.style.height = Math.min(120, inp.scrollHeight) + 'px'; };
-  const inp = h('textarea', { rows: 1, placeholder: 'Écris ou dicte au coach…', oninput: () => { CHAT.draft = inp.value; grow(); },
+  const inp = h('textarea', { rows: 1, 'aria-label': 'Message au coach', oninput: () => { CHAT.draft = inp.value; grow(); paintBtn(); },
     onkeydown: e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } } });
   inp.value = CHAT.draft;
-  const mic = chatMic(inp, t => { inp.value = CHAT.draft = t; grow(); });
+  const mic = chatMic(inp, t => { inp.value = CHAT.draft = t; grow(); }, () => paintBtn());
+  // comme une messagerie : micro quand la zone est vide, flèche d'envoi dès qu'il y a du texte ou une photo (le micro reste pendant la dictée)
+  const paintBtn = () => { const on = mic.classList.contains('on'), has = !!(inp.value.trim() || CHAT.img); mic.hidden = has && !on; send_.hidden = !has || on; };
   const send_ = h('button', { type: 'button', class: 'ch-send', 'aria-label': 'Envoyer', onclick: () => send() }, SVG('<path d="M5 12h13M13 6l6 6-6 6"/>'));
   // la photo choisie, montrée au-dessus de la saisie jusqu'à l'envoi
   const pv = h('div', { class: 'ch-pv', hidden: true });
   const paintPv = () => { pv.hidden = !CHAT.img; pv.replaceChildren(...(CHAT.img ? [h('img', { src: CHAT.img.thumb, alt: '' }),
-    h('span', {}, 'Photo jointe · dis ce que tu veux en faire'), h('button', { type: 'button', 'aria-label': 'Retirer la photo', onclick: () => { CHAT.img = null; paintPv(); } }, '×')] : [])); };
+    h('span', {}, 'Photo jointe · dis ce que tu veux en faire'), h('button', { type: 'button', 'aria-label': 'Retirer la photo', onclick: () => { CHAT.img = null; paintPv(); } }, '×')] : [])); paintBtn(); };
   const att = chatPhoto(p => { CHAT.img = p; paintPv(); inp.focus(); });
   async function send(text) {
     mic.stop(); const img = text == null ? CHAT.img : null, t = String(text ?? inp.value).trim(); if ((!t && !img) || CHAT.busy) return;
-    inp.value = CHAT.draft = ''; CHAT.img = img ? null : CHAT.img; paintPv(); grow(); inp.blur(); await chatSend(t, img);
+    inp.value = CHAT.draft = ''; CHAT.img = img ? null : CHAT.img; paintPv(); grow(); inp.blur(); await chatSend(t, img); paintBtn();
   }
   const fresh = h('button', { type: 'button', class: 'circ', 'aria-label': 'Nouvelle conversation', onclick: () => { const c = chatLoad(); if (c.msgs.length && !confirm('Commencer une nouvelle conversation ?')) return; chatSave({ session: '', msgs: [] }); chatRedraw(); } }, SVG('<path d="M12 5v14M5 12h14"/>'));
   root.append(h('div', { class: 'pg-bar ch-bar' }, ov ? circBtn('back', () => { mic.stop(); ov.close(); }, 'Fermer') : h('span', { class: 'circ-ph' }), h('div', { class: 'f-title' }, 'Coach'), fresh),
-    list, h('div', { class: 'ch-in' }, pv, h('div', { class: 'ch-tools' }, att, mic), inp, send_));
+    list, h('div', { class: 'ch-in' }, pv, h('div', { class: 'ch-field' }, inp, att), mic, send_));
   CHAT.views.add(v); v.draw(); paintPv(); requestAnimationFrame(grow);
   return root;
 }
