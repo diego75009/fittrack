@@ -193,7 +193,7 @@ function chatView(ov) {
     inp.value = CHAT.draft = ''; CHAT.img = img ? null : CHAT.img; paintPv(); grow(); inp.blur(); await chatSend(t, img); paintBtn();
   }
   const fresh = h('button', { type: 'button', class: 'circ', 'aria-label': 'Nouvelle conversation', onclick: () => { const c = chatLoad(); if (c.msgs.length && !confirm('Commencer une nouvelle conversation ?')) return; chatSave({ session: '', msgs: [] }); chatRedraw(); } }, SVG('<path d="M12 5v14M5 12h14"/>'));
-  root.append(h('div', { class: 'pg-bar ch-bar' }, ov ? circBtn('back', () => { mic.stop(); ov.close(); }, 'Fermer') : h('span', { class: 'circ-ph' }), h('div', { class: 'f-title' }, 'Coach'), fresh),
+  root.append(h('div', { class: 'pg-bar ch-bar' }, ov ? circBtn('back', () => { mic.stop(); ov.close(); }, 'Fermer') : h('span', { class: 'circ-ph' }), fresh),
     list, h('div', { class: 'ch-in' }, pv, h('div', { class: 'ch-field' }, inp, att), mic, send_));
   CHAT.views.add(v); v.draw(); paintPv(); requestAnimationFrame(grow);
   return root;
