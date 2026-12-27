@@ -1,5 +1,5 @@
 "use strict";
-/* ====== Coach IA : le petit rond en bas à droite ouvre un chat ======
+/* ====== Coach IA : l'onglet Coach, un chat avec le coach ======
    Les messages partent vers le PC (/api/coach), qui fait répondre Claude Code avec l'abonnement connecté sur le PC
    et les outils de lecture de FitTrack. Le coach n'enregistre rien : quand il propose d'ajouter des aliments, une carte
    s'affiche avec un bouton, et c'est toi qui valides. La conversation est gardée sur cet appareil. */
@@ -100,7 +100,7 @@ function chatFoodCard(a, done) {
 }
 
 
-/* ---- état partagé : l'onglet Coach et la pastille montrent la même conversation ----
+/* ---- état partagé de la conversation ----
    La réponse attendue survit à un rafraîchissement de la page (synchro) : chaque vue affichée se redessine à la fin. */
 const CHAT = { busy: false, draft: '', img: null, views: new Set() };
 const chatRedraw = () => CHAT.views.forEach(v => document.body.contains(v.el) ? v.draw() : CHAT.views.delete(v));
@@ -162,13 +162,13 @@ function chatMic(inp, onText, onEnd) {
   return b;
 }
 
-// la conversation : dans l'onglet (page) ou dans la fenêtre ouverte par la pastille (ov)
-function chatView(ov) {
-  const root = h('div', { class: 'f-in ch' + (ov ? '' : ' ch-tab') }), list = h('div', { class: 'ch-list' });
+// la conversation, dans l'onglet Coach
+function viewCoach() {
+  const root = h('div', { class: 'f-in ch ch-tab' }), list = h('div', { class: 'ch-list' });
   const bubble = m => { const el = h('div', { class: 'ch-m ' + m.role }, m.thumb ? h('img', { class: 'ch-img', src: m.thumb, alt: 'Photo envoyée' }) : '', m.role === 'coach' ? chatText(m.text) : h('p', {}, m.text));
     for (const a of (m.actions || (m.action ? [m.action] : []))) el.append(chatAction(a, a.done));
     if (m.err) el.classList.add('err'); return el; };
-  const scroll = () => requestAnimationFrame(() => { if (ov) ov.scrollTop = ov.scrollHeight; else window.scrollTo(0, document.documentElement.scrollHeight); });
+  const scroll = () => requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const v = { el: root, draw() { const c = chatLoad();
     list.replaceChildren(...(c.msgs.length ? c.msgs.map(bubble) : [h('div', { class: 'ch-hi' }, h('b', {}, 'Ton coach'),
       h('p', {}, 'Pose-moi une question sur ta nutrition, ton poids ou tes séances. Je lis tes données FitTrack, et je peux noter ton poids, tes pas ou tes repas : tu valides d’un bouton. Un aliment introuvable ? Envoie-moi la photo de son étiquette.'),
@@ -193,14 +193,8 @@ function chatView(ov) {
     inp.value = CHAT.draft = ''; CHAT.img = img ? null : CHAT.img; paintPv(); grow(); inp.blur(); await chatSend(t, img); paintBtn();
   }
   const fresh = h('button', { type: 'button', class: 'circ', 'aria-label': 'Nouvelle conversation', onclick: () => { const c = chatLoad(); if (c.msgs.length && !confirm('Commencer une nouvelle conversation ?')) return; chatSave({ session: '', msgs: [] }); chatRedraw(); } }, SVG('<path d="M12 5v14M5 12h14"/>'));
-  root.append(h('div', { class: 'pg-bar ch-bar' }, ov ? circBtn('back', () => { mic.stop(); ov.close(); }, 'Fermer') : h('span', { class: 'circ-ph' }), fresh),
+  root.append(h('div', { class: 'pg-bar ch-bar' }, h('span', { class: 'circ-ph' }), fresh),
     list, h('div', { class: 'ch-in' }, pv, h('div', { class: 'ch-field' }, inp, att), mic, send_));
   CHAT.views.add(v); v.draw(); paintPv(); requestAnimationFrame(grow);
   return root;
 }
-function openChat() { const ov = overlay('flow ch-ov'); ov.append(chatView(ov)); }
-const viewCoach = () => chatView(null);
-
-// le petit rond, posé une fois sur la page (caché pendant une séance en plein écran et sur l'onglet Coach)
-document.body.append(h('button', { type: 'button', id: 'ch-fab', 'aria-label': 'Coach', onclick: openChat },
-  h('img', { src: '/icon.svg', alt: '' })));   // le logo de FitTrack
