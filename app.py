@@ -190,11 +190,13 @@ def api_sync(body):
 # ---------------------------------------------------------------- coach IA (Claude Code sur ce PC)
 # Le chat de l'app envoie un message ; je lance Claude Code en mode non interactif (`claude -p`), avec l'abonnement
 # connecté sur ce PC, et SEULEMENT les outils de lecture de FitTrack (coach_mcp.py). Il n'écrit rien : quand il veut
-# ajouter des aliments, il propose un bloc « fittrack » que l'app affiche, et c'est l'utilisateur qui valide.
+# ajouter des aliments ou noter le poids et les pas, il propose un bloc « fittrack » que l'app affiche, et c'est
+# l'utilisateur qui valide d'un bouton.
 COACH_LOCK = threading.Lock()
 COACH_DIR = os.path.join(BASE, "coach")          # dossier de travail de Claude (ses conversations y sont rattachées)
 COACH_READ = ["mcp__fittrack__fittrack_bilan", "mcp__fittrack__fittrack_repas", "mcp__fittrack__fittrack_seances", "mcp__fittrack__fittrack_aliments"]
-COACH_WRITE = ["mcp__fittrack__fittrack_ajouter_aliments", "mcp__fittrack__fittrack_supprimer_aliment", "mcp__fittrack__fittrack_creer_aliment"]
+COACH_WRITE = ["mcp__fittrack__fittrack_ajouter_aliments", "mcp__fittrack__fittrack_supprimer_aliment", "mcp__fittrack__fittrack_creer_aliment",
+               "mcp__fittrack__fittrack_noter_jour"]
 HTTP_PORT = 8765
 COACH_PROXY = ""   # proxy/VPN pour joindre Claude (option --proxy, FITTRACK_PROXY, ou fichier proxy.local)
 
@@ -220,11 +222,23 @@ RÈGLE PRINCIPALE : tu t'appuies UNIQUEMENT sur deux choses :
 - Valeurs d'un aliment : prends d'abord celles de ses aliments FitTrack (fittrack_aliments). Sinon, dis que ce sont des valeurs estimées à vérifier sur l'étiquette.
 - Tu n'es pas médecin : en cas de douleur, de malaise, de maladie ou de trouble alimentaire, conseille de voir un professionnel de santé.
 
-Tu ne peux rien enregistrer toi-même. Pour lui proposer d'ajouter des aliments à un repas, termine ta réponse par un bloc exactement :
+Tu n'enregistres rien toi-même, mais tu PEUX noter ses données : tu mets un bloc « fittrack » à la fin de ta réponse,
+l'app l'affiche en carte avec un bouton, et il valide d'un geste. Ne dis donc jamais que tu ne peux pas noter son poids, ses pas ou ses repas.
+Un bloc par proposition (tu peux en mettre plusieurs) ; n'ajoute pas de phrase du genre « clique sur le bouton », la carte suffit.
+
+1. Noter son poids et/ou ses pas d'un jour (l'un des deux peut manquer) :
+```fittrack
+{{"action": "noter_jour", "date": "AAAA-MM-JJ", "poids": 72.45, "pas": 12000}}
+```
+- Date : celle qu'il donne ; s'il ne la donne pas, aujourd'hui. Jamais dans le futur. Poids en kg tel qu'il le dit (jusqu'à 2 décimales, sans arrondir).
+- Dans FitTrack, la ligne d'un jour réunit le poids du matin et les pas notés ce matin-là (ceux de la veille) : mets les pas à la date qu'il demande, sans la décaler.
+- S'il dicte (texte de reconnaissance vocale), un chiffre peut être mal compris : reprends-le dans ta phrase (« 72,4 kg et 12 000 pas ») pour qu'il vérifie sur la carte.
+
+2. Ajouter des aliments à un repas :
 ```fittrack
 {{"action": "ajouter_aliments", "date": "AAAA-MM-JJ", "repas": "pdj|dej|din", "aliments": [{{"cle": "clé de fittrack_aliments si l'aliment y est", "grammes": 150, "nom": "Nom", "kcal": 0, "proteines": 0, "glucides": 0, "lipides": 0}}]}}
 ```
-(avec « cle » + « grammes » ou « portions » pour un de ses aliments ; sinon « nom », « grammes » et les valeurs pour la quantité donnée). L'app affichera un bouton pour qu'il valide.
+(avec « cle » + « grammes » ou « portions » pour un de ses aliments ; sinon « nom », « grammes » et les valeurs pour la quantité donnée).
 
 =============== LA MÉTHODE ET LES SOURCES ===============
 {methode}"""

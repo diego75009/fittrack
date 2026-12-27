@@ -282,6 +282,28 @@ def t_supprimer(a):
 
 
 S = {"type": "string"}
+def t_noter_jour(a):
+    d = check_date(a.get("date") or today(), fut=0)
+    kg, pas = num(a.get("poids")), num(a.get("pas"))
+    if kg is None and pas is None:
+        raise ValueError("Donne le poids, les pas, ou les deux")
+    if kg is not None and not 20 <= kg <= 400:
+        raise ValueError("Poids hors limites (20 à 400 kg)")
+    if pas is not None and not 0 <= pas <= 200000:
+        raise ValueError("Nombre de pas hors limites")
+    pas = None if pas is None else int(round(pas))
+    db = load()
+    w, day = dict(db.get(("weights", d)) or {}), dict(db.get(("settings", "day:" + d)) or {})
+    steps = pas if pas is not None else day.get("steps", w.get("steps"))
+    if kg is not None or w.get("kg") is not None:   # la pesée garde aussi les pas du jour, comme dans l'app
+        push("weights", d, {**w, "kg": round(kg, 2) if kg is not None else w["kg"], "steps": steps})
+    if pas is not None:
+        push("settings", "day:" + d, {**day, "steps": pas})
+        if d == today():
+            push("settings", "nutri:steps", {"date": d, "steps": pas})
+    return {"date": d, "poids_kg": round(kg, 2) if kg is not None else w.get("kg"), "pas": steps}
+
+
 TOOLS = [
     ("fittrack_bilan", "Bilan FitTrack : phase, palier, objectifs, et pour chaque jour poids, pas, calories et macros ; tendance du poids (7 jours contre 7 d'avant) ; séances. À lire avant de conseiller.",
      {"jours": {"type": "integer", "description": "nombre de jours (1 à 60, 14 par défaut)"}}, t_bilan, False),
@@ -298,6 +320,9 @@ TOOLS = [
           "grammes": {"type": "number"}, "portions": {"type": "number"},
           "nom": S, "kcal": {"type": "number"}, "proteines": {"type": "number"}, "glucides": {"type": "number"}, "lipides": {"type": "number"},
           "fibres": {"type": "number"}, "sucres": {"type": "number"}, "sel": {"type": "number"}}}}}, t_ajouter, True),
+    ("fittrack_noter_jour", "Noter le poids (kg) et/ou les pas d'un jour (aujourd'hui par défaut, jamais dans le futur). Les pas vont à la date donnée, sans décalage. Montre les valeurs à l'utilisateur et attends son accord avant.",
+     {"date": {**S, "description": "AAAA-MM-JJ, aujourd'hui par défaut"}, "poids": {"type": "number", "description": "kg, jusqu'à 2 décimales"},
+      "pas": {"type": "integer"}}, t_noter_jour, True),
     ("fittrack_supprimer_aliment", "Retirer un aliment noté (son id vient de fittrack_repas). Demande l'accord de l'utilisateur avant.",
      {"date": S, "id": S}, t_supprimer, True),
     ("fittrack_creer_aliment", "Créer un aliment dans « Mes aliments » pour le retrouver ensuite (comme « Mon aliment » dans l'app). Valeurs pour 100 g, ou pour 1 portion avec base=portion. Demande l'accord de l'utilisateur sur les valeurs avant.",

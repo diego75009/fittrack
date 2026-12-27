@@ -21,12 +21,12 @@ Une PWA de suivi personnel **musculation + nutrition**, en local : un PC (serveu
 | `static/exo/` | photos d'exercices (2 par exercice) |
 | `static/zxing-browser.min.js` | scan des codes-barres (ZXing, MIT), chargé à la demande |
 | `static/sw.js` | service worker : hors ligne, cache de l'app et des photos |
-| `static/coach/11-chat.js` + `/api/coach` (app.py) | **chat du coach dans l'app** (rond en bas à droite) : le PC lance `claude -p` avec l'abonnement connecté, outils de **lecture** seulement ; les ajouts d'aliments sont proposés en bloc ```fittrack``` et validés par l'utilisateur dans l'app |
+| `static/coach/11-chat.js` + `/api/coach` (app.py) | **Coach dans l'app** : onglet « Coach » de la barre du bas + rond en bas à droite (même conversation), dictée vocale (`SpeechRecognition`, fr-FR). Le PC lance `claude -p` avec l'abonnement connecté, outils de **lecture** seulement ; le coach propose en blocs ```fittrack``` (`ajouter_aliments`, `noter_jour` = poids et/ou pas) que l'app affiche en cartes, validées d'un bouton |
 | `coach_methode.md` (+ `outils/methode.js`, `outils/methode-entete.md`) | **seule base de connaissances du coach** : règles de la méthode + texte de « Mes sources ». Après un changement de `SRC` (02-reglages.js) ou des règles métier : mettre à jour l'en-tête et lancer `node outils/methode.js` |
 | `coach_mcp.py` + `.mcp.json` | **Coach IA pour Claude Code** : connecteur MCP (stdio, sans dépendance) qui lit et écrit par `/api/sync` du serveur, comme un appareil de plus |
 | `docs/charte-graphique.*` | charte graphique (couleurs, polices, composants) |
 
-Fichiers `static/coach/` : `11-chat` (chat du coach IA) · `01-base` (profil, calcul de dépense, données du jour, série, petits composants) · `02-reglages` (premier lancement, « Mon concept », animation de record, Mes sources) · `03-accueil` (moteur des paliers, accueil « Ma phase ») · `03-phases` (fiches des phases, Diet Break, pesées ignorées, objectifs à la main, page Ma phase) · `04-musculation` (accueil musculation, Profil) · `05-seance` (séance plein écran) · `06-bibliotheque` (fiche exercice, bibliothèque, silhouettes) · `07-programmes` (création et éditeur de séances, récap, semaine) · `08-nutrition` (journal, Open Food Facts, scan, recettes) · `09-pages` (Photos, Progression, Calories selon les pas, vibration iPhone) · `10-app` (navigation, renommage unique des exercices, sauvegarde de la séance en cours, démarrage `initApp()`).
+Fichiers `static/coach/` : `11-chat` (onglet et chat du coach IA, dictée) · `01-base` (profil, calcul de dépense, données du jour, série, petits composants) · `02-reglages` (premier lancement, « Mon concept », animation de record, Mes sources) · `03-accueil` (moteur des paliers, accueil « Ma phase ») · `03-phases` (fiches des phases, Diet Break, pesées ignorées, objectifs à la main, page Ma phase) · `04-musculation` (accueil musculation, Profil) · `05-seance` (séance plein écran) · `06-bibliotheque` (fiche exercice, bibliothèque, silhouettes) · `07-programmes` (création et éditeur de séances, récap, semaine) · `08-nutrition` (journal, Open Food Facts, scan, recettes) · `09-pages` (Photos, Progression, Calories selon les pas, vibration iPhone) · `10-app` (navigation, renommage unique des exercices, sauvegarde de la séance en cours, démarrage `initApp()`).
 
 ### Pièges connus
 
@@ -64,7 +64,7 @@ Fichiers `static/coach/` : `11-chat` (chat du coach IA) · `01-base` (profil, ca
 
 ## Pistes ouvertes
 
-Coach IA dans l'app elle-même (le coach existe déjà dans Claude Code, voir plus bas), rappels par notification, widget écran verrouillé (Scriptable), pas et poids depuis Apple Santé (Raccourcis), conversion des couleurs écrites en dur vers les variables de la charte, sauvegarde automatique de `data/`.
+Rappels par notification, widget écran verrouillé (Scriptable), pas et poids depuis Apple Santé (Raccourcis), conversion des couleurs écrites en dur vers les variables de la charte, sauvegarde automatique de `data/`.
 
 ## Mode coach (Claude Code / Remote Control)
 
