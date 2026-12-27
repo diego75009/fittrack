@@ -6,6 +6,7 @@ Zéro dépendance : Python 3 (stdlib) + SQLite (+ openssl pour le HTTPS local).
 Le PC garde la copie de référence ; chaque appareil (PC, téléphone) a sa copie locale
 (IndexedDB) et se synchronise ici quand il le peut. Données : ./data
 """
+import base64
 import argparse
 import hmac
 import json
@@ -202,7 +203,7 @@ COACH_PROXY = ""   # proxy/VPN pour joindre Claude (option --proxy, FITTRACK_PRO
 
 
 def coach_prompt():
-    t = time.strftime("%Y-%m-%d (%A)")
+    t = time.strftime("%Y-%m-%d (%A), il est %H:%M")
     try:
         with open(os.path.join(BASE, "coach_methode.md"), encoding="utf-8") as f:
             methode = f.read()
@@ -243,12 +244,40 @@ Un bloc par proposition (tu peux en mettre plusieurs) ; n'ajoute pas de phrase d
 ```
 (avec « cle » + « grammes » ou « portions » pour un de ses aliments ; sinon « nom », « grammes » et les valeurs pour la quantité donnée).
 
+3. Photo d'une étiquette (tableau des valeurs nutritionnelles) jointe à son message :
+- Lis les valeurs POUR 100 g sur la photo (si l'énergie n'est qu'en kJ : kcal = kJ / 4,184). N'invente rien : si un chiffre est illisible,
+  coupé ou flou, dis lequel et demande une photo plus nette, sans proposer de bloc.
+- Dans ta phrase, redonne en clair ce que tu as lu pour 100 g (kcal, protéines, glucides, lipides) pour qu'il vérifie.
+- Si le produit est déjà dans ses aliments (fittrack_aliments), utilise sa « cle ». Sinon, propose le bloc « ajouter_aliments » avec, pour cet
+  aliment, « nom » (marque et produit si on les voit, sinon demande-lui le nom), « grammes » (la quantité qu'il demande) et
+  « pour100g » : {{"kcal": 0, "proteines": 0, "glucides": 0, "lipides": 0, "fibres": 0, "sucres": 0, "sel": 0}} (les valeurs lues).
+  L'app calcule la quantité et lui propose de garder l'aliment dans « Mes aliments ».
+- S'il ne dit pas le repas, prends celui de l'heure (avant 11 h petit-déjeuner, avant 16 h déjeuner, sinon dîner).
+
 =============== LA MÉTHODE ET LES SOURCES ===============
 {methode}"""
 
 
+COACH_IMG = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
+
+
+def coach_image(url):
+    """Photo jointe au message (data:image/…;base64,…), déjà réduite par l'app : vérifiée ici, jamais écrite sur le disque."""
+    m = re.fullmatch(r"data:image/[a-z+.-]+;base64,([A-Za-z0-9+/=]+)", str(url or ""))
+    if not m or len(m.group(1)) > 8 * 1024 * 1024:
+        raise ValueError("Photo illisible ou trop lourde")
+    raw = base64.b64decode(m.group(1))
+    kind = sniff_image(raw)
+    if kind not in COACH_IMG:
+        raise ValueError("Format de photo non pris en charge")
+    return {"type": "image", "source": {"type": "base64", "media_type": COACH_IMG[kind], "data": m.group(1)}}
+
+
 def api_coach(body):
     msg = str(body.get("message") or "").strip()
+    img = coach_image(body["image"]) if body.get("image") else None
+    if not msg and img:
+        msg = "Voici une photo."
     if not msg or len(msg) > 4000:
         raise ValueError("Message vide ou trop long")
     sid = str(body.get("session") or "")
@@ -263,7 +292,9 @@ def api_coach(body):
         os.makedirs(COACH_DIR, exist_ok=True)
         mcp = {"mcpServers": {"fittrack": {"type": "stdio", "command": sys.executable, "args": ["-I", os.path.join(BASE, "coach_mcp.py")],
                                            "env": {"FITTRACK_URL": f"http://127.0.0.1:{HTTP_PORT}"}}}}
-        cmd = [exe, "-p", "--output-format", "json", "--effort", "low", "--tools", "",   # réflexion faible : réponses plus rapides
+        # le message part en « stream-json » : il peut porter une photo (étiquette…) sans donner au coach l'accès aux fichiers
+        cmd = [exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+               "--effort", "low", "--tools", "",   # réflexion faible : réponses plus rapides
                "--strict-mcp-config", "--mcp-config", json.dumps(mcp),
                "--allowedTools", *COACH_READ, "--disallowedTools", *COACH_WRITE, "--system-prompt", coach_prompt()]
         if sid:
@@ -274,11 +305,17 @@ def api_coach(body):
             for k in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
                 env[k] = px
             env["NO_PROXY"] = env["no_proxy"] = "localhost,127.0.0.1,::1"
-        r = subprocess.run(cmd, input=msg, capture_output=True, text=True, timeout=240, cwd=COACH_DIR, env=env)
-        try:
-            out = json.loads(r.stdout or "{}")
-        except json.JSONDecodeError:
-            out = {}
+        content = ([img] if img else []) + [{"type": "text", "text": msg}]
+        line = json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"
+        r = subprocess.run(cmd, input=line, capture_output=True, text=True, timeout=240, cwd=COACH_DIR, env=env)
+        out = {}
+        for ln in (r.stdout or "").splitlines():   # la dernière ligne « result » porte la réponse
+            try:
+                j = json.loads(ln)
+            except json.JSONDecodeError:
+                continue
+            if j.get("type") == "result":
+                out = j
         if r.returncode != 0 or out.get("is_error") or not out.get("result"):
             err = (out.get("result") or r.stderr or r.stdout or "").strip()[-300:]
             if "403" in err and ("region" in err.lower() or "network" in err.lower()):
