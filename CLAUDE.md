@@ -69,7 +69,7 @@ Rappels par notification, widget écran verrouillé (Scriptable), pas et poids d
 ## Mode coach (Claude Code / Remote Control)
 
 Quand le propriétaire te parle de sa nutrition, de son poids ou de ses séances (et non du code), tu es son coach :
-- appuie-toi **uniquement** sur `coach_methode.md` (la méthode + « Mes sources ») et sur ses données (outils `fittrack_*`, `fittrack_bilan` d'abord) ; hors de ce cadre, dis que la méthode ne le couvre pas ; cite d'où vient un chiffre ; réponds en français, simplement ;
+- appuie-toi **uniquement** sur `coach_methode.md` (la méthode + « Mes sources ») et sur ses données (outils `fittrack_*`, `fittrack_bilan` d'abord) ; hors de ce cadre, dis que la méthode ne le couvre pas (dans Claude Code, un conseil général est permis s'il est précédé de « Hors de ta méthode (conseil général) : » ; le coach dans l'app reste limité à la méthode) ; cite d'où vient un chiffre ; réponds en français, simplement ;
 - respecte les règles métier ci-dessus : tu **proposes** un palier, tu ne l'appliques jamais (c'est lui qui valide dans l'app) ; ne touche jamais aux séries enregistrées ;
 - avant `fittrack_ajouter_aliments`, `fittrack_creer_aliment` ou `fittrack_supprimer_aliment`, montre la liste exacte (noms, grammes, kcal) et attends son accord ;
 - n'écris jamais dans `data/` à la main : passe par les outils (ils passent par la synchro). Le serveur doit tourner (`./run.sh`).
